@@ -1,6 +1,6 @@
 # Phase 3 Completion Plan: the Best Classical ESKF
 
-*Drafted 29 November 2026, after a review of the rushed 14–15 November work. Extends [PHASE_3_BASELINE.md](./PHASE_3_BASELINE.md) (original plan, items 1–8 done) and replaces its items 9–10 (R8, R9) with the work packages below. Decisions and progress go in the [worklog](./PHASE_3_WORKLOG.md). **Status: agreed (29 November 2026). WP0–WP2 done (WP2: 3 December, D20). WP4 done: course not adopted (D21). WP3: D1a numbers agreed (D22), R1 + R2 at 15 s adopted (D23), confirmed on 2013-02-23 (all checks pass); the 22-day exit record with the D22 checks is running. WP5 designed (D24 objective, D25 protocol and knobs); search order next.***
+*Drafted 29 November 2026, after a review of the rushed 14–15 November work. Extends [PHASE_3_BASELINE.md](./PHASE_3_BASELINE.md) (original plan, items 1–8 done) and replaces its items 9–10 (R8, R9) with the work packages below. Decisions and progress go in the [worklog](./PHASE_3_WORKLOG.md). **Status: agreed (29 November 2026). WP0–WP2 done (WP2: 3 December, D20). WP4 done: course not adopted (D21). WP3: D1a numbers agreed (D22), R1 + R2 at 15 s adopted (D23), confirmed on 2013-02-23 (all checks pass); 22-day exit record: all D1 and D22 checks pass, so the WP3 exit is met (done pending the user). WP5 designed (D24 objective, D25 protocol and knobs); search order next.***
 
 ## 1. Goal
 
@@ -171,6 +171,7 @@ Low NIS together with high NEES is P2's signature of a wrong error structure. Th
    - The scorecard's time-based lock-out metric counts natural gaps and the settling window, so D22 counts rejected good fixes instead.
    - The D1a numbers are agreed in D22, the adoption (15 s settling) in D23.
    - **Confirmed on 2013-02-23 (3 December, with the user):** p95 65.3 → 5.6 m, mean NEES 18.7 → 1.57, no excursion, at most 8 good fixes rejected in one run; all D1 and D22 checks pass. The day was used for diagnosis, so this confirms rather than tests blind (D4).
+   - **22-day exit record (3 December; `wp3-exit_all`, the defaults with the D22 checks):** identical to the 15-s screen (`wp3-r1r2-15_all`) on every metric in both modes. All D1 and D22 checks pass: mean NEES 1.88, cov95 0.948, no excursion, at most 14 good fixes rejected in one run (2012-02-02). The exit (item 4) is met on the training days and on 2013-02-23. The run predates the WP5 tracking/outage columns (D24), so it is not the WP5 reference.
 
 ### WP4. GPS speed and course (investigation; decision D5)
 
