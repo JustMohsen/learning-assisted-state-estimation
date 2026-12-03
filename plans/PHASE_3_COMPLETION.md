@@ -1,6 +1,6 @@
 # Phase 3 Completion Plan: the Best Classical ESKF
 
-*Drafted 29 November 2026, after a review of the rushed 14–15 November work. Extends [PHASE_3_BASELINE.md](./PHASE_3_BASELINE.md) (original plan, items 1–8 done) and replaces its items 9–10 (R8, R9) with the work packages below. Decisions and progress go in the [worklog](./PHASE_3_WORKLOG.md). **Status: agreed (29 November 2026); D1a open. WP0–WP1 done (2 December); WP2 in progress (D13–D18 agreed; step 1 done, screening running).***
+*Drafted 29 November 2026, after a review of the rushed 14–15 November work. Extends [PHASE_3_BASELINE.md](./PHASE_3_BASELINE.md) (original plan, items 1–8 done) and replaces its items 9–10 (R8, R9) with the work packages below. Decisions and progress go in the [worklog](./PHASE_3_WORKLOG.md). **Status: agreed (29 November 2026); D1a open. WP0–WP1 done (2 December); WP2 in progress (D13–D18 agreed; step 1 and screening done; D19 proposed).***
 
 ## 1. Goal
 
@@ -126,6 +126,13 @@ Low NIS together with high NEES is P2's signature of a wrong error structure. Th
    - Decide the structure with the user.
    - Run the winner on all 22 training days, about 70 min.
    - Re-acquisition settings stay fixed (WP3 retunes them). Gate rejections and lock-outs are watched, because the meaning of the gates changes with P.
+   - **Screening result (2 December; worklog):** the regression check passed (delay off reproduces the WP1 exit exactly).
+     - **B passes every exit criterion at the first attempt:** position NEES 36.8 → 1.73, cov95 0.18 → 0.97, √(median NEES / 1.39) 3.81 → 0.96, heading NEES 14.8 → 1.08. Accuracy: median +2.3% (inside D2), p95 −24%, RPE over 60 s −45%, accepted gross fixes 93 → 22. Single-fix NIS 1.42: below 2, as expected when the prediction and the fix share the correlated error.
+     - **C1** (fast GM state) is the most accurate (median −14%) and whitens the innovations, but stays over-confident (NEES 9.2, cov95 0.61) and locks out 7× longer.
+     - **C2** (fast + slow states) reproduces R7a's failure: the slow state absorbs dead-reckoning drift (estimate 5.7 m against its own σ of 1.3 m), and the median doubles. Out.
+     - **A** (white σ 5–20 m) buys consistency with robustness: at 20 m NEES 6.0 and cov95 0.68 (still short), with the gate opened by the same R (NIS 0.14, 8× the accepted gross fixes). It keeps a better median than B (2.62 vs 2.93 m), so B's weighting leaves some accuracy to recover in WP5.
+     - **A2** is consistent but 2.5× less accurate.
+     - Proposed decision: D19 (adopt B).
 4. **Expected outcome** (a prediction to test):
    - the claimed position σ rises to about 1.5–2.5 m per axis, and accuracy stays roughly unchanged, since the estimate already follows GPS;
    - C may gain a little where dead reckoning bridges multipath;
@@ -166,6 +173,10 @@ Low NIS together with high NEES is P2's signature of a wrong error structure. Th
   - the start priors (position 0.5 m, velocity 0.3 m/s), behind the short-horizon under-confidence (D12);
   - repeated wheel values: 51% of consecutive readings repeat the previous value (duplicates, or real?);
   - the INS velocity runaway on 2012-10-28 (accelerometer-bias estimate −0.38 m/s², pitch dynamics), shared with WP6.
+- **Carried in from WP2 (worklog):**
+  - B's weighting: A at 20 m keeps a 10% better median than B (2.62 vs 2.93 m); tune B's correlated-σ terms for accuracy inside the consistency band;
+  - B's single-fix NIS is 1.42, not 2 (shared correlated error): check the gate probability;
+  - the C2 diagnosis suggests dead reckoning drifts on minute time scales in GPS mode in a way the model does not contain.
 - **Exit:** configuration frozen; scorecard on all 22 training days.
 
 ### WP6. Remaining validation checks (development plan §7)
@@ -219,3 +230,4 @@ All bands are parameters in `configs/parameters.yaml` (`evaluation.acceptance`, 
 | D16 | **GPS reporting delay** (2 December) | **Agreed:** model the measured ~1.15 s delay in the GPS measurement for every candidate: predicted fix = antenna position − L × antenna velocity (Jacobian −L on velocity; causal). Screen A with and without it. |
 | D17 | **GPS error structure** (2 December) | **Agreed:** all four candidates are still screened, each built from the measured structure. Fast GM 2.55 m / 23 s, slow GM 1.39 m / ~950 s, white ~0.1 m (with a small numerical floor). C becomes two GM processes per axis (+2 error states). B uses the two-term formula. A2 decimates at ~2τ_fast. |
 | D18 | **Candidates D and E** (2 December) | **Agreed:** D (robust update) deferred to WP3: the outliers are a separate population tied to outages, low speed and fix mode 2, not a heavy-tailed core. E dropped: no satellite count in the data. |
+| D19 | **WP2 structure** (2 December) | **Proposed:** adopt B (correlation-aware σ per fix, gate on the single-fix covariance) with the 1.15 s delay. The only candidate that meets the WP2 exit; C2 dropped (R7a failure reproduced), C1 kept as the accuracy reference. Next: B with injected outages, then all 22 training days. |

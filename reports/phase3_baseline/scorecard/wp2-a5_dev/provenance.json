@@ -1,0 +1,308 @@
+{
+ "tag": "wp2-a5_dev",
+ "overrides": [],
+ "dates": [
+  "2012-01-08",
+  "2012-02-04",
+  "2012-02-18",
+  "2012-02-19",
+  "2012-04-29",
+  "2012-08-04",
+  "2012-10-28",
+  "2012-11-17"
+ ],
+ "modes": [
+  "gps"
+ ],
+ "git": {
+  "commit": "479d4c64482501682599d71449bdc87388b1d89d",
+  "dirty": true
+ },
+ "started": "2026-12-02 21:36:19",
+ "parameters": {
+  "filter": {
+   "name": "eskf-baseline",
+   "noise": {
+    "acc_noise_density": 0.05,
+    "gyr_noise_density": 0.002,
+    "fog_angle_random_walk": 2e-05,
+    "acc_bias_rw": 0.0001,
+    "gyr_bias_rw": 1e-05,
+    "fog_bias_rw": 1e-06,
+    "wheel_scale_rw": 0.0
+   },
+   "prior": {
+    "pos_m": 0.5,
+    "vel_mps": 0.3,
+    "att_rad": [
+     0.02,
+     0.02,
+     0.02
+    ],
+    "acc_bias_mps2": 0.1,
+    "gyr_bias_radps": 0.01,
+    "fog_bias_radps": 3.8e-05,
+    "fog_bias_mean_radps": 4.12e-05,
+    "wheel_scale": 0.0044
+   },
+   "wheel": {
+    "enabled": true,
+    "sigma_mps": 0.15,
+    "speed_scale": null,
+    "scale_trend_enabled": true,
+    "scale_trend_ref_date": "2012-01-01",
+    "scale_trend_intercept": 1.04409,
+    "scale_trend_per_year": 0.03268,
+    "scale_consider": true,
+    "gate_prob": 0.999,
+    "gate_max_reject_s": 0.25,
+    "encoder_pitch_coef_m": 0.24
+   },
+   "nonholonomic": {
+    "enabled": true,
+    "sigma_lateral_mps": 0.2,
+    "vertical_mode": "grade",
+    "grade_prior_sigma": 0.05,
+    "grade_rw_per_sqrt_m": 0.01,
+    "sigma_vertical_mps": 0.1,
+    "gate_prob": 0.999
+   },
+   "gnss": {
+    "enabled": true,
+    "sigma_m": 5.0,
+    "gate_prob": 0.999,
+    "skip_held": true,
+    "recovery_after_s": 300.0,
+    "recovery_pos_sigma_m": 30.0,
+    "recovery_min_rejections": 5,
+    "reacq_enabled": true,
+    "reacq_trigger_s": 5.0,
+    "reacq_min_fixes": 5,
+    "reacq_window_s": 10.0,
+    "reacq_consistency_m": 5.0,
+    "reacq_max_offset_m": 10.0,
+    "reacq_offset_growth_mps": 0.1,
+    "min_interval_s": 1.0,
+    "latency_s": 1.15,
+    "error_state": false,
+    "corr_sigma": false,
+    "error_gm_sigma_m": 2.55,
+    "error_gm_tau_s": 23.0,
+    "error_gm_slow_sigma_m": 1.39,
+    "error_gm_slow_tau_s": 950.0,
+    "error_white_sigma_m": 0.3
+   },
+   "wheel_scale_chain": {
+    "enabled": false,
+    "first_value": 1.0,
+    "first_sigma": 0.05,
+    "sigma_floor": 0.005,
+    "sigma_growth_per_day": 0.0005
+   },
+   "fog_handling": {
+    "max_extrapolation_s": 0.05,
+    "extrapolation_baseline_s": 0.02
+   },
+   "init": {
+    "start_offset_s": 1.0
+   },
+   "use_fog": true,
+   "earth_rotation": true,
+   "heading_consider": true,
+   "position_consider": true,
+   "output_every": 1
+  },
+  "data": {
+   "limits": {
+    "max_specific_force_mps2": 60.0,
+    "max_angular_rate_radps": 10.0,
+    "max_wheel_speed_mps": 5.0,
+    "min_gps_fix_mode": 2
+   },
+   "node_match_tolerance_s": 0.05,
+   "velocity_half_window_s": 0.05,
+   "max_reference_speed_mps": 5.0
+  },
+  "evaluation": {
+   "max_staleness_s": 0.2,
+   "dense_rate_hz": 10.0,
+   "score_start_after_init_s": 10.0,
+   "rpe_deltas_s": [
+    10.0,
+    60.0
+   ],
+   "outages": {
+    "durations_s": [
+     30.0,
+     60.0,
+     120.0
+    ],
+    "per_duration": 3,
+    "min_separation_s": 180.0,
+    "max_natural_gap_s": 2.0,
+    "earliest_start_after_init_s": 60.0,
+    "natural_min_gap_s": 5.0,
+    "curve_offsets_s": [
+     0.0,
+     5.0,
+     10.0,
+     20.0,
+     30.0,
+     45.0,
+     60.0,
+     90.0,
+     120.0
+    ],
+    "curve_sample_tolerance_s": 3.0
+   },
+   "dev_sessions": [
+    "2012-01-08",
+    "2012-02-04",
+    "2012-02-18",
+    "2012-02-19",
+    "2012-04-29",
+    "2012-08-04",
+    "2012-10-28",
+    "2012-11-17"
+   ],
+   "acceptance": {
+    "nees_pos_mean_max": 4.0,
+    "nees_pos_cov95_min": 0.85,
+    "dr_norm_rms_min": 0.7,
+    "dr_norm_rms_max": 1.5,
+    "dr_horizons_s": [
+     10.0,
+     30.0,
+     60.0,
+     120.0,
+     300.0,
+     600.0
+    ],
+    "accuracy_tolerance_frac": 0.05
+   },
+   "scorecard": {
+    "gps_age_bins_s": [
+     2.0,
+     10.0,
+     30.0,
+     120.0
+    ],
+    "whiteness_lags_s": [
+     1.0,
+     10.0,
+     60.0
+    ],
+    "whiteness_pair_tolerance": 0.5,
+    "excursion_prob": 0.999,
+    "gps_gross_fix_m": 20.0,
+    "gps_good_fix_m": 9.0
+   }
+  },
+  "training": {
+   "device": "cpu",
+   "dtype": "float64",
+   "batch_size": 64,
+   "seeds_dev": [
+    0
+   ],
+   "seeds_report": [
+    0,
+    1,
+    2
+   ],
+   "windows": {
+    "burn_in_s": 20.0,
+    "loss_window_s": 10.0,
+    "carry_state": true,
+    "grad_through_burn_in": true
+   },
+   "optimizer": {
+    "name": "adamw",
+    "lr": 0.01,
+    "lr_final": 0.0001,
+    "warmup_steps": 20,
+    "schedule": "cosine",
+    "weight_decay": 0.0,
+    "grad_clip_norm": 1.0
+   },
+   "early_stopping": {
+    "max_steps": 2000,
+    "val_every_steps": 100,
+    "patience": 5
+   },
+   "loss": {
+    "innovation_nll_weight": 0.0,
+    "huber_delta": 2.0,
+    "pos_scale_m": 3.0,
+    "heading_scale_rad": 0.03,
+    "vel_scale_mps": 0.2,
+    "pos_weight": 1.0,
+    "heading_weight": 1.0,
+    "vel_weight": 1.0,
+    "anchor_penalty_weight": 1.0
+   },
+   "anchor_sigma": {
+    "gnss_sigma": 0.7,
+    "wheel_sigma": 0.7,
+    "lateral_sigma": 0.7,
+    "vertical_sigma": 0.7,
+    "acc_noise_density": 0.7,
+    "gyr_noise_density": 0.7,
+    "fog_angle_random_walk": 0.35,
+    "grade_rw": 0.7,
+    "wheel_scale_offset": 0.01,
+    "encoder_pitch_coef_m": 0.04
+   },
+   "slow_grid": {
+    "fog_bias_prior_radps": [
+     3e-05,
+     0.0001,
+     0.0003
+    ],
+    "fog_bias_rw": [
+     3e-07,
+     1e-06,
+     3e-06
+    ],
+    "gnss_error_sigma_m": [
+     1.5,
+     2.53
+    ],
+    "gnss_error_tau_s": [
+     20.0,
+     55.0
+    ],
+    "round2_fog_bias_rw_factors": [
+     0.333,
+     1.0,
+     3.0
+    ],
+    "round3_enabled": true,
+    "round3_bias_rw_factors": [
+     0.333,
+     3.0
+    ]
+   },
+   "pilot": {
+    "n_sessions": 9,
+    "snapshot_every_s": 30.0,
+    "steps": 40,
+    "lr": 0.05,
+    "warmup_steps": 5,
+    "chunks_per_step": 18,
+    "workers": 9
+   },
+   "pilot_c": {
+    "hidden": 32,
+    "mult_bound": 4.0,
+    "grid_hz": 10.0,
+    "gru_warmup_s": 30.0,
+    "steps": 120,
+    "lr": 0.003,
+    "warmup_steps": 3,
+    "chunks_per_step": 9,
+    "seed": 0
+   }
+  }
+ }
+}
