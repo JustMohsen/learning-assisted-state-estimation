@@ -1,0 +1,7 @@
+# WP2 candidate B (user proposal): correlation-aware white sigma per fix,
+# sigma^2 = s_w^2 + sum_i s_i^2 (1+rho_i)/(1-rho_i), rho_i = exp(-dt/tau_i), dt since the last
+# accepted fix; gate and NIS on the single-fix covariance (D14). ~63 m at 1 Hz.
+filter:
+  name: eskf-wp2-b  # report label
+  gnss:
+    corr_sigma: true

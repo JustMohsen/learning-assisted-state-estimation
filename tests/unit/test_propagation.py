@@ -27,7 +27,7 @@ def _state(seed: int = 0) -> NavState:
         b_gyr=0.01 * torch.randn(1, 3, generator=g, dtype=D),
         b_fog=1e-4 * torch.randn(1, 1, generator=g, dtype=D),
         wheel_scale=torch.ones(1, 1, dtype=D),
-        gps_err=torch.tensor([[0.7, -0.4]], dtype=D),
+        gps_err=torch.tensor([[0.7, -0.4, 0.3, 0.2]], dtype=D),
         grade=torch.tensor([[0.03, -0.02]], dtype=D),
     )
 
@@ -72,7 +72,7 @@ def test_mean_matches_strapdown_without_fog() -> None:
         torch.zeros(1, 3, dtype=D),
         torch.zeros(1, 1, dtype=D),
         torch.ones(1, 1, dtype=D),
-        torch.zeros(1, 2, dtype=D),
+        torch.zeros(1, 4, dtype=D),  # GPS error: fast + slow
         torch.zeros(1, 2, dtype=D),
     )
     P = torch.eye(N_ERR, dtype=D)[None]
@@ -121,7 +121,8 @@ def test_jacobian_with_gps_error_state_enabled() -> None:
     from lase.filter.params import FilterConfig as FC
 
     base = FC()
-    cfg = base.model_copy(update={"gnss": base.gnss.model_copy(update={"error_state": True})})
+    gn = base.gnss.model_copy(update={"error_state": True, "error_gm_slow_sigma_m": 1.4})
+    cfg = base.model_copy(update={"gnss": gn})
     params, x0, iv = FilterParams.build(load_calibration(), cfg), _state(), _interval()
     P = torch.eye(N_ERR, dtype=D)[None]
     learned = HeadOutputs.neutral(1)
@@ -133,5 +134,15 @@ def test_jacobian_with_gps_error_state_enabled() -> None:
 
     J = torch.autograd.functional.jacobian(f, torch.zeros(N_ERR, dtype=D))
     np.testing.assert_allclose(diag.F[0].numpy(), J.numpy(), atol=1e-8, rtol=1e-6)
-    phi = float(np.exp(-0.02 / cfg.gnss.error_gm_tau_s))
-    np.testing.assert_allclose(diag.F[0, 17:19, 17:19].numpy(), phi * np.eye(2), atol=1e-12)
+    phi_f = float(np.exp(-0.02 / cfg.gnss.error_gm_tau_s))
+    phi_s = float(np.exp(-0.02 / cfg.gnss.error_gm_slow_tau_s))
+    np.testing.assert_allclose(
+        diag.F[0, 17:21, 17:21].numpy(), np.diag([phi_f, phi_f, phi_s, phi_s]), atol=1e-12
+    )
+    # discrete GM noise: Q = P+ - F P F^T on the GPS-error block (P = I here)
+    _, P_out, _ = propagate(x0, P, iv, params, cfg.noise, learned)
+    Fm = diag.F[0]
+    Q = (P_out[0] - Fm @ P[0] @ Fm.T)[17:21, 17:21].numpy()
+    v = np.array([cfg.gnss.error_gm_sigma_m**2] * 2 + [1.4**2] * 2)
+    expect = v * (1 - np.array([phi_f, phi_f, phi_s, phi_s]) ** 2)
+    np.testing.assert_allclose(Q, np.diag(expect), atol=1e-12)

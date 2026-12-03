@@ -1,6 +1,6 @@
 # Phase 3 Completion Plan: the Best Classical ESKF
 
-*Drafted 29 November 2026, after a review of the rushed 14–15 November work. Extends [PHASE_3_BASELINE.md](./PHASE_3_BASELINE.md) (original plan, items 1–8 done) and replaces its items 9–10 (R8, R9) with the work packages below. Decisions and progress go in the [worklog](./PHASE_3_WORKLOG.md). **Status: agreed (29 November 2026); D1a open; starting WP0.***
+*Drafted 29 November 2026, after a review of the rushed 14–15 November work. Extends [PHASE_3_BASELINE.md](./PHASE_3_BASELINE.md) (original plan, items 1–8 done) and replaces its items 9–10 (R8, R9) with the work packages below. Decisions and progress go in the [worklog](./PHASE_3_WORKLOG.md). **Status: agreed (29 November 2026); D1a open. WP0–WP1 done (2 December); WP2 in progress (D13–D18 agreed; step 1 done, screening running).***
 
 ## 1. Goal
 
@@ -77,7 +77,7 @@ Packages run in order. WP4 can run in parallel with WP1–WP2.
 
    Decided and set (D7–D11): the fixes adopted; FOG-bias prior centred on the filter's effective drift (+8.5°/h, σ 7.8°/h, 22 training days); wheel gate kept with a 0.25 s rejection-run limit; ZUPT deferred to WP6.
 
-   **Exit check (1 December; worklog):** GPS-free from 300 s on, all normalised errors inside the D1 band (600 s: 0.87 / 0.99, position NEES 1.85, errors 4.2 / 3.7 m); heading honest at every horizon (NEES 0.67–1.58). Short horizons (10–120 s) slightly under-confident (0.44–0.69), set by the start priors: on the safe side, moved to WP5. GPS mode: median 2.86 m, p95 8.35 m, heading 1.64° (D2 holds); NEES 37, which is WP2's problem. **WP1 done**, pending the user's acceptance of the short-horizon note.
+   **Exit check (1 December; worklog):** GPS-free from 300 s on, all normalised errors inside the D1 band (600 s: 0.87 / 0.99, position NEES 1.85, errors 4.2 / 3.7 m); heading honest at every horizon (NEES 0.67–1.58). Short horizons (10–120 s) slightly under-confident (0.44–0.69), set by the start priors: on the safe side, moved to WP5. GPS mode: median 2.86 m, p95 8.35 m, heading 1.64° (D2 holds); NEES 37, which is WP2's problem. **WP1 done** (accepted by the user on 2 December, with the short-horizon note; D12).
 6. **Exit:**
    - normalised along/cross-track RMS within the agreed band (D1) and heading NEES ≈ 1 at every horizon from 10 to 600 s;
    - DR accuracy no worse than the baseline;
@@ -85,20 +85,58 @@ Packages run in order. WP4 can run in parallel with WP1–WP2.
 
 ### WP2. GPS error model (R8 step 2)
 
-1. **Characterise the GPS error** against the reference on training days:
-   - white and correlated parts (Phase 2 fit: 1.44 m white, plus 2.53 m with τ = 55 s);
-   - tails and outliers;
-   - dependence on fix mode, speed and time since an outage;
-   - per-session variability.
-2. **Compare structures on full replays, now on top of honest DR:**
-   - (a) inflated white σ (current);
-   - (b) correlation-aware σ per fix, `σ² = σ_w² + σ_c²(1+ρ)/(1−ρ)` with ρ = exp(−Δt/τ) (user proposal);
-   - (c) Gauss–Markov error states (retest R7a, whose failure was blamed on overconfident DR);
-   - (d) a heavy-tailed robust update (Student-t / Huber, via iterated reweighting) for the outliers, combinable with (a)–(c).
-3. **Exit:**
-   - position NEES at graph nodes within the D1 band;
-   - GPS NIS ≈ 2, with innovation autocorrelation clearly reduced;
-   - accuracy (median, p95) no worse than the WP0 reference.
+*Detailed plan drafted and agreed 2 December 2026 (D13–D15).*
+
+**Starting point** (WP1 exit, development set, GPS mode):
+- position NEES 37, already 36 within 2 s of an accepted fix; heading NEES 15;
+- GPS NIS 0.75 (ideal 2);
+- GPS innovation autocorrelation 0.98 at 1 s, 0.69 at 10 s, ≈ 0 at 60 s.
+
+Low NIS together with high NEES is P2's signature of a wrong error structure. The filter applies a white σ of 5 m at 1 Hz, as if every fix were independent. With a correlation time near 55 s they are not: by the AR(1) variance of a mean, N consecutive fixes carry the information of N(1−ρ)/(1+ρ) independent ones, with ρ = e^(−1/55). That is about N/110, roughly one independent fix every 2 minutes. With honest dead reckoning (small process noise), the filter averages the fixes down to a covariance far below the actual, correlated GPS error.
+
+1. **Characterise the GPS error** on the 22 training days: analysis only, a few minutes, with no filter in the loop.
+   - Tooling: `scripts/gps_error_budget.py` writes reports/phase3_baseline/gps_error_budget_*.csv.
+   - Error definition: the fix minus the reference antenna position (dense reference plus the lever arm, spot-checked at graph nodes). The analysis covers:
+     - **Latency** (new): along-track error against speed. A time-tag offset shows up as a bias proportional to speed; if present, it is corrected first, as a measured calibration value.
+     - **Correlation structure:** autocorrelation and Allan deviation of the inlier error, north/east and along/cross-track. One Gauss–Markov process plus white noise (Phase 2: 1.44 m white + 2.53 m, τ = 55 s) is compared with two time scales. The per-session spread of σ and τ is reported.
+     - **Tails:** the distribution of fixes that pass the 0.999 gate (Student-t fit), and the outlier episodes.
+     - **Dependence** on satellite count, speed and time since an outage. Fix mode was already ruled out in Phase 2 (2.94 vs 2.78 m).
+     - **Context:** raw GPS accuracy at graph nodes, compared with the filter's.
+   - WP4 step 1 (GPS speed and course against the reference) uses the same data and runs alongside.
+   - **Result (2 December; worklog):**
+     - the GPS fixes are reported **~1.15 s late** (forward error proportional to speed, zero at rest, the same on every day);
+     - with the delay undone, the error is **two Gauss–Markov processes with almost no white noise**: fast 2.55 m, τ ≈ 23 s; slow 1.39 m, τ ≈ 16 min, including per-session offsets of ~1 m;
+     - 60 s of 1 Hz fixes are worth only 1.7 independent fixes;
+     - no satellite count in the data;
+     - outliers are a separate population, tied to outages, low speed and fix mode 2 (WP3).
+   - Consequences agreed: D16–D18.
+2. **Candidates**, on top of the WP1 exit configuration. GPS-free dead reckoning is unaffected and is not rerun.
+   - **A. White σ (control):** the current 5 m, plus a short σ sweep. It documents that no white σ at 1 Hz reaches consistency without losing accuracy. Config only.
+   - **A2. Decimation (new):** one fix every Δ ≈ τ to 2τ, with σ = √(σ_w² + σ_c²). The simplest honest option. Config only (`min_interval_s`).
+   - **B. Correlation-aware σ per fix** (user proposal): `σ² = σ_w² + σ_c²(1+ρ)/(1−ρ)`, with ρ = exp(−Δt/τ) and Δt the time since the last accepted fix.
+     - The gate and the NIS use the single-fix covariance HPHᵀ + σ_w² + σ_c²; the inflated R only weights the update (D14). At 1 Hz the inflated σ is ≈ 27 m, which would open the gate to about 100 m.
+     - New code, small.
+   - **C. Gauss–Markov error states:** a retest of R7a, using the values from step 1. The code exists.
+     - Extra diagnostic: the estimated GPS-error state against the actual GPS error from the reference. This shows directly whether the state absorbs dead-reckoning drift, the R7a failure.
+   - **D. Robust update** (Student-t, 2–3 reweighting iterations), combined with the best of A–C. Only if step 1 shows heavy tails inside the gate, or the NEES tail comes from accepted bad fixes. New code.
+   - **E. Per-fix σ by satellite count:** only if step 1 shows a clear dependence.
+3. **Protocol:**
+   - Screen each candidate on the development set in GPS mode, about 15 min each.
+   - Run up to three finalists with injected outages, about 15 min each.
+   - Decide the structure with the user.
+   - Run the winner on all 22 training days, about 70 min.
+   - Re-acquisition settings stay fixed (WP3 retunes them). Gate rejections and lock-outs are watched, because the meaning of the gates changes with P.
+4. **Expected outcome** (a prediction to test):
+   - the claimed position σ rises to about 1.5–2.5 m per axis, and accuracy stays roughly unchanged, since the estimate already follows GPS;
+   - C may gain a little where dead reckoning bridges multipath;
+   - only C can whiten the innovations.
+5. **Exit** (revised by D15):
+   - bulk consistency: position NEES 95% coverage ≥ 0.85, and √(median NEES / 1.39) inside the D1 band 0.7–1.5 (1.39 is the χ²₂ median);
+   - GPS NIS ≈ 2 on the single-fix covariance;
+   - innovation whiteness required only for state models (C), since A2 and B do not model the correlation;
+   - heading NEES in GPS mode reported (currently 15);
+   - accuracy: D2 against the WP1 exit (median 2.86 m, p95 8.35 m);
+   - the D1 mean-NEES limit (≤ 4) is checked at the WP3 exit, not here. The mean is a tail statistic, driven by accepted gross fixes, which are WP3's problem.
 
 ### WP3. GPS failures and re-acquisition (open problem 1)
 
@@ -124,6 +162,10 @@ Packages run in order. WP4 can run in parallel with WP1–WP2.
 - After WP1–WP4 fix the structure, tune the remaining scalars by coordinate search on the development set. Tuning objective: accuracy, with consistency within the D1 band as a constraint (D2).
 - **Check stability:** repeat the selection on two halves of the training days. A good optimum is flat and agrees between halves.
 - **Re-confirm the earlier decisions under the new model:** Earth rate on/off, vertical mode, encoder pitch coefficient, GPS rate, gate probabilities.
+- **Carried in from WP1 (worklog):**
+  - the start priors (position 0.5 m, velocity 0.3 m/s), behind the short-horizon under-confidence (D12);
+  - repeated wheel values: 51% of consecutive readings repeat the previous value (duplicates, or real?);
+  - the INS velocity runaway on 2012-10-28 (accelerometer-bias estimate −0.38 m/s², pitch dynamics), shared with WP6.
 - **Exit:** configuration frozen; scorecard on all 22 training days.
 
 ### WP6. Remaining validation checks (development plan §7)
@@ -145,7 +187,7 @@ Packages run in order. WP4 can run in parallel with WP1–WP2.
 |---|---|---|---|
 | WP0 | – | ~1 h (22-session scorecard) | Small code; mostly reuse of `evaluate_estimate` and `run_many` |
 | WP1 | WP0 | several 1–2 h grids | Largest analysis package; ZUPT/ZARU is new code with tests (Jacobians vs autograd, simulation) |
-| WP2 | WP1 | several 1–2 h grids | Structures (a) and (c) exist; (b) and (d) are new code |
+| WP2 | WP1 | ~4–5 h: about 10 screening runs of ~15 min, finalists' outages ~45 min, 22-day confirmation ~70 min | Characterisation takes minutes. A, A2 and C exist; B (and D, if justified) are new code |
 | WP3 | WP2 | ~1 h | Diagnosis plus one rule change |
 | WP4 | WP0 | < 1 h | Data check first; code only if adopted |
 | WP5 | WP1–WP4 | ~half a day of grids | Coordinate search |
@@ -170,3 +212,10 @@ All bands are parameters in `configs/parameters.yaml` (`evaluation.acceptance`, 
 | D9 | **Wheel gate** (30 November) | **Agreed:** keep the chi-square gate, with a rejection-run limit `wheel.gate_max_reject_s`: after that long of consecutive gate failures, readings are accepted until one passes again (0 = no gate, null = classic gate). Value 0.25 s from the rejection-run statistics (1 December; worklog). |
 | D10 | **Zero-velocity updates** (30 November) | **Agreed:** deferred; the WP6 stationary-period check decides whether they are needed. |
 | D11 | **WP5 tuning method** (30 November) | **Agreed:** coordinate search, guided by the scorecard's whiteness diagnostics; autocovariance least-squares not added. |
+| D12 | **WP1 acceptance** (2 December) | **Agreed:** WP1 done. The slight under-confidence at 10–120 s (start priors) is tuned in WP5. |
+| D13 | **WP2 candidates** (2 December) | **Agreed:** always run A (white, control), A2 (decimation), B (correlation-aware σ) and C (Gauss–Markov states). D (robust) and E (σ by satellite count) run only if the WP2.1 data justify them. |
+| D14 | **Gating in candidate B** (2 December) | **Agreed:** the gate and the NIS use the single-fix covariance; the inflated R only weights the update. |
+| D15 | **WP2 exit** (2 December) | **Agreed:** bulk consistency at the WP2 exit (cov95 ≥ 0.85, median NEES inside the D1 band); the mean NEES ≤ 4 at the WP3 exit. NIS on the single-fix covariance. Whiteness required only for state models. D2 accuracy against the WP1 exit. |
+| D16 | **GPS reporting delay** (2 December) | **Agreed:** model the measured ~1.15 s delay in the GPS measurement for every candidate: predicted fix = antenna position − L × antenna velocity (Jacobian −L on velocity; causal). Screen A with and without it. |
+| D17 | **GPS error structure** (2 December) | **Agreed:** all four candidates are still screened, each built from the measured structure. Fast GM 2.55 m / 23 s, slow GM 1.39 m / ~950 s, white ~0.1 m (with a small numerical floor). C becomes two GM processes per axis (+2 error states). B uses the two-term formula. A2 decimates at ~2τ_fast. |
+| D18 | **Candidates D and E** (2 December) | **Agreed:** D (robust update) deferred to WP3: the outliers are a separate population tied to outages, low speed and fix mode 2, not a heavy-tailed core. E dropped: no satellite count in the data. |

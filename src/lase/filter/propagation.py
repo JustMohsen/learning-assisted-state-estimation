@@ -72,9 +72,11 @@ def propagate(
     w = 0.5 * (w0 + w1) - w_ie_b
 
     qg, qf = noise.gyr_noise_density**2, noise.fog_angle_random_walk**2
-    # GPS-error Gauss-Markov decay (inert when the state is disabled: zero variance)
-    gm_phi = torch.exp(-dt / params.gps_gm_tau_s)
-    gm_var = params.gps_gm_var
+    # GPS-error Gauss-Markov decay, fast N/E then slow N/E (inert at zero variance)
+    phi_f, phi_s = torch.exp(-dt / params.gps_gm_tau_s), torch.exp(-dt / params.gps_gm_slow_tau_s)
+    gm_phi = torch.stack([phi_f, phi_f, phi_s, phi_s], dim=-1)  # (B, 4)
+    vf, vs = params.gps_gm_var, params.gps_gm_slow_var
+    gm_var = torch.tensor([vf, vf, vs, vs], dtype=dt.dtype)
     wf = iv.fog_valid * (qg / (qg + qf))  # FOG weight on body z
     dth_fog = params.fog_sign * iv.fog_dangle - state.b_fog[:, 0] * dt - w_ie_b[:, 2] * dt
     dth_z = wf * dth_fog + (1 - wf) * w[:, 2] * dt
@@ -95,7 +97,7 @@ def propagate(
         b_gyr=state.b_gyr + drift[:, 3:6] * dt_,
         b_fog=state.b_fog,
         wheel_scale=state.wheel_scale,
-        gps_err=state.gps_err * gm_phi[:, None],
+        gps_err=state.gps_err * gm_phi,
         grade=state.grade,
     )
 
@@ -137,8 +139,8 @@ def propagate(
     Q[:, BG, BG] = eye3 * (noise.gyr_bias_rw**2 * dt3)
     Q[:, BF, BF] = (noise.fog_bias_rw**2 * dt)[:, None, None]
     Q[:, WS, WS] = (noise.wheel_scale_rw**2 * dt)[:, None, None]
-    F[:, GE, GE] = eye3[:, :2, :2] * gm_phi[:, None, None]
-    Q[:, GE, GE] = eye3[:, :2, :2] * (gm_var * (1 - gm_phi**2))[:, None, None]
+    F[:, GE, GE] = torch.diag_embed(gm_phi)
+    Q[:, GE, GE] = torch.diag_embed(gm_var * (1 - gm_phi**2))
     # terrain slope changes with distance travelled, not time (none while standing)
     dist = torch.linalg.vector_norm(state.v_w[:, :2], dim=-1) * dt
     Q[:, GR, GR] = eye3[:, :2, :2] * (params.grade_rw_per_sqrt_m**2 * dist)[:, None, None]

@@ -17,9 +17,9 @@ BA = slice(9, 12)
 BG = slice(12, 15)
 BF = slice(15, 16)
 WS = slice(16, 17)  # wheel speed scale (fixed when its prior and random walk are zero)
-GE = slice(17, 19)  # GPS horizontal error, north/east (Gauss-Markov; inert when disabled)
-GR = slice(19, 21)  # terrain height gradient dh/dN, dh/dE (random walk; inert when disabled)
-N_ERR = 21
+GE = slice(17, 21)  # GPS horizontal error: fast N/E (17-18), slow N/E (19-20); Gauss-Markov
+GR = slice(21, 23)  # terrain height gradient dh/dN, dh/dE (random walk; inert when disabled)
+N_ERR = 23
 
 
 @dataclass(frozen=True)
@@ -33,7 +33,7 @@ class NavState:
     b_gyr: Tensor  # (B, 3) IMU axes
     b_fog: Tensor  # (B, 1) FOG axis
     wheel_scale: Tensor  # (B, 1) released wheel speed / true speed
-    gps_err: Tensor  # (B, 2) time-correlated GPS error, north/east (m)
+    gps_err: Tensor  # (B, 4) time-correlated GPS error (m): fast N/E, slow N/E; fix error = sum
     grade: Tensor  # (B, 2) terrain height gradient (dh/dN, dh/dE; rise/run, heading-independent)
 
     @property

@@ -1,0 +1,5 @@
+# WP2 candidate A (white sigma, control) with the 1.15 s delay model: sigma 10 m.
+filter:
+  name: eskf-wp2-a10  # report label
+  gnss:
+    sigma_m: 10.0     # white per-axis sigma at 1 Hz (default 5 m)

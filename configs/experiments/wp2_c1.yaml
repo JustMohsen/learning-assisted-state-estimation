@@ -1,0 +1,7 @@
+# WP2 ablation of C: the fast Gauss-Markov process only (slow 1.39 m left unmodelled), to
+# measure what the slow states contribute.
+filter:
+  name: eskf-wp2-c1-fast-only  # report label
+  gnss:
+    error_state: true
+    error_gm_slow_sigma_m: 0.0   # no slow process

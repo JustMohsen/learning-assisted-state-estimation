@@ -1,0 +1,6 @@
+# WP2 candidate A (white sigma, control) with the 1.15 s delay model: sigma 20 m, near the
+# value a white model at 1 Hz needs to count ~1/30 of the fixes' information (WP2.1).
+filter:
+  name: eskf-wp2-a20  # report label
+  gnss:
+    sigma_m: 20.0     # white per-axis sigma at 1 Hz (default 5 m)

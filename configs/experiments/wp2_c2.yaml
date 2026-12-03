@@ -1,0 +1,6 @@
+# WP2 candidate C: Gauss-Markov GPS-error states, fast (2.55 m, 23 s) + slow (1.39 m, 950 s)
+# per axis, white R 0.3 m (WP2.1 values in parameters.yaml).
+filter:
+  name: eskf-wp2-c2  # report label
+  gnss:
+    error_state: true

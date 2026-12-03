@@ -1,0 +1,7 @@
+model,white_sigma_m,fit_rms_m2,sigma_gm_m,tau_s,sigma_const_m,sigma_fast_m,tau_fast_s,sigma_slow_m,tau_slow_s,series
+white+GM,2.205,0.6737,1.893,323.3,,,,,,raw
+white+GM+const,0.7924,0.1937,2.545,31.78,1.158,,,,,raw
+white+2GM,0.1214,0.07961,,,,2.548,22.78,1.393,950.4,raw
+white+GM,1.491,0.4398,2.329,64.36,,,,,,demeaned
+white+GM+const,0.8618,0.203,2.532,33.55,0.7017,,,,,demeaned
+white+2GM,0,0.0675,,,,2.514,21.29,1.177,319.4,demeaned

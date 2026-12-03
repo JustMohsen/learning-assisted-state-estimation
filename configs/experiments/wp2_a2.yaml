@@ -1,0 +1,7 @@
+# WP2 candidate A2 (decimation): one fix every ~2 fast correlation times, with the single-fix
+# sigma sqrt(0.3^2 + 2.55^2 + 1.39^2) = 2.92 m (WP2.1). The slow part stays correlated.
+filter:
+  name: eskf-wp2-a2-45s  # report label
+  gnss:
+    min_interval_s: 45.0 # s between GPS updates (~2 x tau_fast = 46 s)
+    sigma_m: 2.92        # m single-fix per-axis sigma

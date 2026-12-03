@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import datetime as dt
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
 import torch
+from pydantic import model_validator
 from torch import Tensor
 
 from lase.data.calibration import NcltCalibration
@@ -102,10 +104,43 @@ class GnssUpdateConfig(Config):
     reacq_max_offset_m: float = 10.0  # allowed mean innovation at a zero-length gap
     reacq_offset_growth_mps: float = 0.1  # plus this per second of gap (dead-reckoning drift)
     min_interval_s: float = 0.0  # skip fixes closer than this to the previous GPS update
-    error_state: bool = False  # model time-correlated GPS error as a Gauss-Markov state
-    error_gm_sigma_m: float = 2.53  # stationary sigma of the correlated error (Phase 2 fit)
-    error_gm_tau_s: float = 55.0  # correlation time (Phase 2 fit)
-    error_white_sigma_m: float = 1.44  # remaining white noise when error_state is on (Phase 2 fit)
+    latency_s: float = 0.0  # GPS reporting delay: a fix describes the antenna at t - latency
+    error_state: bool = False  # model time-correlated GPS error as Gauss-Markov states (C)
+    corr_sigma: bool = False  # correlation-aware white sigma per fix (B; D14 gating)
+    error_gm_sigma_m: float = 2.53  # fast GM stationary sigma
+    error_gm_tau_s: float = 55.0  # fast GM correlation time
+    error_gm_slow_sigma_m: float = 0.0  # slow GM stationary sigma (0 = no slow process)
+    error_gm_slow_tau_s: float = 950.0  # slow GM correlation time
+    error_white_sigma_m: float = 1.44  # white part, used instead of sigma_m by B and C
+
+    @model_validator(mode="after")
+    def _one_gps_model(self) -> GnssUpdateConfig:
+        if self.error_state and self.corr_sigma:
+            raise ValueError("gnss.error_state and gnss.corr_sigma are alternatives")
+        return self
+
+    @property
+    def single_fix_var(self) -> float:
+        """Marginal per-axis variance of one fix's error (white + all GM parts)."""
+        return (
+            self.error_white_sigma_m**2 + self.error_gm_sigma_m**2 + self.error_gm_slow_sigma_m**2
+        )
+
+    def corr_var(self, dt_s: float) -> float:
+        """Per-axis R of B for a fix dt_s after the last accepted one.
+
+        Each AR(1) part sampled dt apart carries the information of (1-rho)/(1+rho)
+        independent samples per fix, so its equivalent white variance is
+        sigma^2 (1+rho)/(1-rho), rho = exp(-dt/tau). dt = inf gives the single-fix variance.
+        """
+        out = self.error_white_sigma_m**2
+        for s, tau in (
+            (self.error_gm_sigma_m, self.error_gm_tau_s),
+            (self.error_gm_slow_sigma_m, self.error_gm_slow_tau_s),
+        ):
+            rho = math.exp(-dt_s / tau) if math.isfinite(dt_s) else 0.0
+            out += s**2 * (1 + rho) / max(1 - rho, 1e-12)
+        return out
 
 
 class WheelScaleChainConfig(Config):
@@ -205,8 +240,10 @@ class FilterParams:
     wheel_scale: float
     gravity_w: Tensor  # (3,)
     earth_rate_w: Tensor  # (3,) Earth rotation in NED (zeros if not compensated)
-    gps_gm_tau_s: float = 55.0  # GPS-error correlation time
-    gps_gm_var: float = 0.0  # GPS-error stationary variance (0 = state disabled)
+    gps_gm_tau_s: float = 55.0  # fast GPS-error correlation time
+    gps_gm_var: float = 0.0  # fast GPS-error stationary variance (0 = state disabled)
+    gps_gm_slow_tau_s: float = 950.0  # slow GPS-error correlation time
+    gps_gm_slow_var: float = 0.0  # slow GPS-error stationary variance (0 = disabled)
     grade_rw_per_sqrt_m: float = 0.0  # terrain-gradient random walk (0 = state disabled)
     consider_mask: Tensor | None = None  # (N_ERR,) 1 = consider state (never updated)
     heading_consider: bool = False  # wheel/constraint updates do not change yaw or FOG bias
@@ -234,6 +271,8 @@ class FilterParams:
             ),
             gps_gm_tau_s=cfg.gnss.error_gm_tau_s,
             gps_gm_var=cfg.gnss.error_gm_sigma_m**2 if cfg.gnss.error_state else 0.0,
+            gps_gm_slow_tau_s=cfg.gnss.error_gm_slow_tau_s,
+            gps_gm_slow_var=cfg.gnss.error_gm_slow_sigma_m**2 if cfg.gnss.error_state else 0.0,
             grade_rw_per_sqrt_m=cfg.nonholonomic.grade_rw_per_sqrt_m
             if cfg.nonholonomic.vertical_mode == "grade"
             else 0.0,

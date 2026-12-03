@@ -1,0 +1,6 @@
+# WP2 regression check: the WP1-exit model on the new code (GPS delay off; 4 inert GPS-error
+# states). Must reproduce reports/phase3_baseline/scorecard/wp1-exit_dev exactly.
+filter:
+  name: eskf-wp2-regress-nodelay  # report label
+  gnss:
+    latency_s: 0.0                # no delay model (WP1 exit)

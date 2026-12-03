@@ -122,7 +122,7 @@ def initial_state(
         b_gyr=torch.zeros(1, 3, dtype=D),
         b_fog=torch.full((1, 1), cfg.prior.fog_bias_mean_radps, dtype=D),
         wheel_scale=torch.full((1, 1), params.wheel_scale, dtype=D),
-        gps_err=torch.zeros(1, 2, dtype=D),
+        gps_err=torch.zeros(1, 4, dtype=D),
         grade=torch.zeros(1, 2, dtype=D),
     )
     pr = cfg.prior
@@ -135,6 +135,7 @@ def initial_state(
         [pr.fog_bias_radps],
         [pr.wheel_scale],
         [np.sqrt(params.gps_gm_var)] * 2,
+        [np.sqrt(params.gps_gm_slow_var)] * 2,
         [cfg.nonholonomic.grade_prior_sigma if cfg.nonholonomic.vertical_mode == "grade" else 0.0]
         * 2,
     ]
@@ -218,7 +219,7 @@ def run_filter(
     out_h, out_cov = np.zeros(n_max), np.zeros((n_max, 5, 5))
     out_ba, out_bg, out_bf = np.zeros((n_max, 3)), np.zeros((n_max, 3)), np.zeros(n_max)
     out_ws = np.zeros(n_max)
-    out_ge = np.zeros((n_max, 2))
+    out_ge = np.zeros((n_max, 4))
     n_out = 0
     wheel_log, gnss_log, nhc_log = UpdateLog(), UpdateLog(), UpdateLog()
     last_imu: tuple[int, Tensor, Tensor] | None = None
@@ -227,6 +228,7 @@ def run_filter(
         None  # FOG angle used at the previous boundary (keeps increments telescoping)
     )
     last_gnss_accept = ic.t_us
+    last_fix_used: int | None = None  # last accepted fix (B's correlation clock)
     last_gnss_queued = -(10**18)
     gnss_rejects = 0
     recoveries = 0
@@ -244,7 +246,7 @@ def run_filter(
     def apply_update(
         st: NavState, Pm: Tensor, t: int, sensor: int, row: int, omega: Tensor
     ) -> tuple[NavState, Tensor]:
-        nonlocal last_gnss_accept, gnss_rejects, recoveries, reacquisitions
+        nonlocal last_gnss_accept, gnss_rejects, recoveries, reacquisitions, last_fix_used
         nonlocal wheel_fail_start, wheel_forced
         if sensor == SensorId.WHEEL:
             wargs = (
@@ -277,11 +279,19 @@ def run_filter(
             z = torch.as_tensor(streams.gnss_ned[row, :2], dtype=D)[None]
             g = cfg.gnss
             gap_us = t - last_gnss_accept
+            dt_acc = math.inf if last_fix_used is None else (t - last_fix_used) * 1e-6
             if g.reacq_enabled and gap_us > g.reacq_trigger_s * 1e6:
                 # Re-acquisition after a gap: evaluate without applying; accept only once
                 # N consecutive gated fixes agree with each other and are plausible for the gap.
                 _, _, ud = update_gnss(
-                    st, Pm, z, params, g, learned(t, SensorId.GNSS), apply=torch.tensor([False])
+                    st,
+                    Pm,
+                    z,
+                    params,
+                    g,
+                    learned(t, SensorId.GNSS),
+                    apply=torch.tensor([False]),
+                    dt_since_accept_s=dt_acc,
                 )
                 if float(ud.nis[0]) <= gate_threshold(g.gate_prob, 2):
                     reacq.append((t, ud.innovation[0].numpy()))
@@ -296,13 +306,23 @@ def run_filter(
                         spread <= g.reacq_consistency_m
                         and float(np.linalg.norm(inn.mean(0))) <= allowed
                     ):
-                        st, Pm, ud = update_gnss(st, Pm, z, params, g, learned(t, SensorId.GNSS))
+                        st, Pm, ud = update_gnss(
+                            st,
+                            Pm,
+                            z,
+                            params,
+                            g,
+                            learned(t, SensorId.GNSS),
+                            dt_since_accept_s=dt_acc,
+                        )
                         reacq.clear()
                         reacquisitions += 1
             else:
-                st, Pm, ud = update_gnss(st, Pm, z, params, g, learned(t, SensorId.GNSS))
+                st, Pm, ud = update_gnss(
+                    st, Pm, z, params, g, learned(t, SensorId.GNSS), dt_since_accept_s=dt_acc
+                )
             if bool(ud.accepted[0]):
-                last_gnss_accept, gnss_rejects = t, 0
+                last_gnss_accept, gnss_rejects, last_fix_used = t, 0, t
             else:
                 gnss_rejects += 1
                 if (
@@ -314,9 +334,19 @@ def run_filter(
                     Pm[:, P_, :] = 0.0
                     Pm[:, :, P_] = 0.0
                     Pm[:, P_, P_] = torch.eye(3, dtype=D) * cfg.gnss.recovery_pos_sigma_m**2
-                    st, Pm, ud = update_gnss(st, Pm, z, params, cfg.gnss, learned(t, SensorId.GNSS))
+                    st, Pm, ud = update_gnss(
+                        st,
+                        Pm,
+                        z,
+                        params,
+                        cfg.gnss,
+                        learned(t, SensorId.GNSS),
+                        dt_since_accept_s=dt_acc,
+                    )
                     recoveries += 1
                     last_gnss_accept, gnss_rejects = t, 0
+                    if bool(ud.accepted[0]):
+                        last_fix_used = t
             log = gnss_log
         log.t_us.append(t)
         log.innovation.append(ud.innovation[0].numpy())

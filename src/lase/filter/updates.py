@@ -63,6 +63,7 @@ def kalman_update(
     apply: Tensor | None = None,
     consider: Tensor | None = None,
     blocked: Tensor | None = None,
+    R_gate: Tensor | None = None,
 ) -> tuple[NavState, Tensor, UpdateDiagnostics]:
     """Gated error-state Kalman update.
 
@@ -81,11 +82,14 @@ def kalman_update(
         R: Measurement covariance (B, d, d).
         gate: Chi-square threshold on the NIS.
         apply: Optional (B,) bool mask of batch elements that have this measurement.
+        R_gate: Optional covariance for the gate and the reported S / NIS, when the update
+            weight ``R`` is deliberately not the measurement's marginal covariance (D14).
     """
     PHt = P @ H.transpose(-1, -2)
     S = H @ PHt + R
     S = 0.5 * (S + S.transpose(-1, -2))
-    Sinv_r = torch.linalg.solve(S, r[..., None])
+    S_g = S if R_gate is None else 0.5 * (H @ PHt + R_gate + (H @ PHt + R_gate).transpose(-1, -2))
+    Sinv_r = torch.linalg.solve(S_g, r[..., None])
     nis = (r[..., None] * Sinv_r).sum((-1, -2))
     ok = nis <= gate
     if apply is not None:
@@ -105,7 +109,7 @@ def kalman_update(
     P_post = G @ P_post @ G.transpose(-1, -2)
     P_post = 0.5 * (P_post + P_post.transpose(-1, -2))
     P_new = torch.where(ok[:, None, None], P_post, P)
-    return state.inject(dx), P_new, UpdateDiagnostics(r, S, nis, ok)
+    return state.inject(dx), P_new, UpdateDiagnostics(r, S_g, nis, ok)
 
 
 def velocity_update_blocked_rows(state: NavState, params: FilterParams) -> Tensor | None:
@@ -319,11 +323,30 @@ def update_nonholonomic(
     )
 
 
-def gnss_prediction(state: NavState, params: FilterParams) -> Tensor:
-    """Predicted GPS fix (B, 2): horizontal antenna position plus the correlated GPS error."""
+def gnss_prediction(state: NavState, params: FilterParams, latency_s: float = 0.0) -> Tensor:
+    """Predicted GPS fix (B, 2): horizontal antenna position plus the correlated GPS error.
+
+    A fix reported ``latency_s`` late describes the antenna at t - latency, predicted to first
+    order as p_ant(t) - latency * v (the lever-arm rotation term is below 0.1 m here).
+    """
     d = params.l_gps - params.l_imu
-    out: Tensor = (state.p_w + (state.C_wb @ d))[:, :2] + state.gps_err
+    p_ant = (state.p_w + (state.C_wb @ d))[:, :2] - latency_s * state.v_w[:, :2]
+    out: Tensor = p_ant + state.gps_err[:, :2] + state.gps_err[:, 2:]
     return out
+
+
+def gnss_jacobian(state: NavState, params: FilterParams, latency_s: float = 0.0) -> Tensor:
+    """Jacobian (B, 2, N_ERR) of :func:`gnss_prediction` w.r.t. the error state."""
+    d = params.l_gps - params.l_imu
+    B = state.p_w.shape[0]
+    dtype = state.p_w.dtype
+    eye2 = torch.eye(3, dtype=dtype)[:2]
+    H = torch.zeros(B, 2, N_ERR, dtype=dtype)
+    H[:, :, P_] = eye2
+    H[:, :, V_] = -latency_s * eye2
+    H[:, :, TH] = -(state.C_wb @ skew(d))[:, :2, :]
+    H[:, :, GE] = torch.cat([torch.eye(2, dtype=dtype)] * 2, dim=-1)
+    return H
 
 
 def update_gnss(
@@ -334,18 +357,35 @@ def update_gnss(
     cfg: GnssUpdateConfig,
     learned: HeadOutputs,
     apply: Tensor | None = None,
+    dt_since_accept_s: float | None = None,
 ) -> tuple[NavState, Tensor, UpdateDiagnostics]:
-    """Horizontal antenna-position update (2-dof)."""
-    d = params.l_gps - params.l_imu
-    C = state.C_wb
-    B = P.shape[0]
-    H = torch.zeros(B, 2, N_ERR, dtype=P.dtype)
-    H[:, :, P_] = torch.eye(3, dtype=P.dtype)[:2]
-    H[:, :, TH] = -(C @ skew(d))[:, :2, :]
-    H[:, :, GE] = torch.eye(2, dtype=P.dtype)
-    sigma = cfg.error_white_sigma_m if cfg.error_state else cfg.sigma_m
-    R = torch.diag_embed(sigma**2 * learned.gnss_var_mult)
-    r = z_ne - gnss_prediction(state, params)
+    """Horizontal antenna-position update (2-dof).
+
+    The GPS error model is one of: white ``sigma_m`` (A); Gauss-Markov error states with the
+    white part as R (C, ``error_state``); or a correlation-aware white R per fix (B,
+    ``corr_sigma``), which needs ``dt_since_accept_s`` (inf before the first accepted fix)
+    and gates on the single-fix covariance (D14).
+    """
+    H = gnss_jacobian(state, params, cfg.latency_s)
+    mult = learned.gnss_var_mult  # (B, 2) per axis
+    R_gate = None
+    if cfg.corr_sigma:
+        if dt_since_accept_s is None:
+            raise ValueError("gnss.corr_sigma needs dt_since_accept_s (inf before the first fix)")
+        R = torch.diag_embed(cfg.corr_var(dt_since_accept_s) * mult)
+        R_gate = torch.diag_embed(cfg.single_fix_var * mult)
+    else:
+        sigma = cfg.error_white_sigma_m if cfg.error_state else cfg.sigma_m
+        R = torch.diag_embed(sigma**2 * mult)
+    r = z_ne - gnss_prediction(state, params, cfg.latency_s)
     return kalman_update(
-        state, P, r, H, R, gate_threshold(cfg.gate_prob, 2), apply, params.consider_mask
+        state,
+        P,
+        r,
+        H,
+        R,
+        gate_threshold(cfg.gate_prob, 2),
+        apply,
+        params.consider_mask,
+        R_gate=R_gate,
     )

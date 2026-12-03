@@ -1,3 +1,5 @@
+import itertools
+
 import numpy as np
 import pytest
 import torch
@@ -29,7 +31,7 @@ def _state() -> NavState:
         b_gyr=torch.zeros(1, 3, dtype=D),
         b_fog=torch.zeros(1, 1, dtype=D),
         wheel_scale=torch.full((1, 1), 1.05, dtype=D),
-        gps_err=torch.tensor([[0.7, -0.4]], dtype=D),
+        gps_err=torch.tensor([[0.7, -0.4, 0.3, 0.2]], dtype=D),
         grade=torch.tensor([[0.03, -0.02]], dtype=D),
     )
 
@@ -112,18 +114,106 @@ def test_rolling_speed_is_pitch_independent() -> None:
         assert float(wheel_prediction(x, omega, params)[0]) == pytest.approx(1.4, abs=1e-12)
 
 
-def test_gnss_jacobian_matches_autograd() -> None:
+@pytest.mark.parametrize("latency_s", [0.0, 1.15])
+def test_gnss_jacobian_matches_autograd(latency_s: float) -> None:
+    from lase.filter.updates import gnss_jacobian
+
     params = FilterParams.build(load_calibration(), FilterConfig())
     x0 = _state()
-    J = _H_numeric(lambda x: gnss_prediction(x, params), x0)
-    from lase.filter.so3 import skew
-
-    d = params.l_gps - params.l_imu
-    H = torch.zeros(2, N_ERR, dtype=D)
-    H[:, 0:3] = torch.eye(3, dtype=D)[:2]
-    H[:, 6:9] = -(x0.C_wb[0] @ skew(d))[:2]
-    H[:, 17:19] = torch.eye(2, dtype=D)  # correlated GPS error state
+    J = _H_numeric(lambda x: gnss_prediction(x, params, latency_s), x0)
+    H = gnss_jacobian(x0, params, latency_s)[0]
     np.testing.assert_allclose(H.numpy(), J.numpy(), atol=1e-10)
+    np.testing.assert_allclose(H[:, 3:5].numpy(), -latency_s * np.eye(2), atol=1e-12)  # delay
+    np.testing.assert_allclose(H[:, 17:21].numpy(), np.hstack([np.eye(2)] * 2))  # fast + slow
+
+
+def test_gnss_delay_shifts_the_prediction_back_along_the_velocity() -> None:
+    params = FilterParams.build(load_calibration(), FilterConfig())
+    x0 = _state()
+    shift = gnss_prediction(x0, params, 1.15) - gnss_prediction(x0, params, 0.0)
+    np.testing.assert_allclose(shift[0].numpy(), -1.15 * x0.v_w[0, :2].numpy(), atol=1e-12)
+
+
+def _corr_cfg() -> FilterConfig:
+    base = FilterConfig()
+    g = base.gnss.model_copy(
+        update={
+            "corr_sigma": True,
+            "error_white_sigma_m": 0.3,
+            "error_gm_sigma_m": 2.55,
+            "error_gm_tau_s": 23.0,
+            "error_gm_slow_sigma_m": 1.39,
+            "error_gm_slow_tau_s": 950.0,
+        }
+    )
+    return base.model_copy(update={"gnss": g})
+
+
+def test_correlation_aware_variance() -> None:
+    g = _corr_cfg().gnss
+    single = 0.3**2 + 2.55**2 + 1.39**2
+    assert g.single_fix_var == pytest.approx(single)
+    assert g.corr_var(float("inf")) == pytest.approx(single)  # no previous fix: full weight
+    rho_f, rho_s = np.exp(-1 / 23), np.exp(-1 / 950)
+    expect = 0.09 + 2.55**2 * (1 + rho_f) / (1 - rho_f) + 1.39**2 * (1 + rho_s) / (1 - rho_s)
+    assert g.corr_var(1.0) == pytest.approx(expect)
+    assert np.sqrt(g.corr_var(1.0)) == pytest.approx(63.0, abs=0.5)  # 1 Hz: ~63 m
+    v = [g.corr_var(dt) for dt in (1.0, 10.0, 60.0, 600.0, 1e5)]
+    assert all(a > b for a, b in itertools.pairwise(v))  # decreasing with the gap
+    assert v[-1] == pytest.approx(single, rel=1e-3)
+
+
+def test_correlation_aware_update_gates_on_the_single_fix_covariance() -> None:
+    cfg = _corr_cfg()
+    params = FilterParams.build(load_calibration(), cfg)
+    x0 = _state()
+    P = torch.eye(N_ERR, dtype=D)[None] * 0.01
+    z = gnss_prediction(x0, params, cfg.gnss.latency_s) + torch.tensor([[12.0, 0.0]], dtype=D)
+    with pytest.raises(ValueError, match="dt_since_accept_s"):
+        update_gnss(x0, P, z, params, cfg.gnss, HeadOutputs.neutral(1))
+    # 12 m is ~4 single-fix sigmas: rejected, although the 1 Hz R (~63 m) would let it in
+    _, _, d1 = update_gnss(
+        x0, P, z, params, cfg.gnss, HeadOutputs.neutral(1), dt_since_accept_s=1.0
+    )
+    assert not bool(d1.accepted[0])
+    S_single = 0.02 + cfg.gnss.single_fix_var  # H P H^T for P = 0.01 I (position + 0 lever)
+    assert float(d1.S[0, 1, 1]) == pytest.approx(S_single, rel=0.05)
+    # a 3 m innovation passes; at 1 Hz it moves the position ~S_first / S_1hz as much
+    z3 = gnss_prediction(x0, params, cfg.gnss.latency_s) + torch.tensor([[3.0, 0.0]], dtype=D)
+    s1, _, d3 = update_gnss(
+        x0, P, z3, params, cfg.gnss, HeadOutputs.neutral(1), dt_since_accept_s=1.0
+    )
+    sinf, _, _ = update_gnss(
+        x0, P, z3, params, cfg.gnss, HeadOutputs.neutral(1), dt_since_accept_s=float("inf")
+    )
+    assert bool(d3.accepted[0])
+    step_1hz = float(s1.p_w[0, 0] - x0.p_w[0, 0])
+    step_first = float(sinf.p_w[0, 0] - x0.p_w[0, 0])
+    hph = float(d3.S[0, 0, 0]) - cfg.gnss.single_fix_var  # H P H^T (gate S minus R_gate)
+    ratio = (hph + cfg.gnss.single_fix_var) / (hph + cfg.gnss.corr_var(1.0))
+    assert step_1hz / step_first == pytest.approx(ratio, rel=1e-6)
+
+
+def test_kalman_update_gates_on_r_gate_when_given() -> None:
+    x0 = _state()
+    P = torch.eye(N_ERR, dtype=D)[None]
+    H = torch.zeros(1, 2, N_ERR, dtype=D)
+    H[0, :, :2] = torch.eye(2, dtype=D)
+    r = torch.tensor([[5.0, 0.0]], dtype=D)
+    big, small = torch.eye(2, dtype=D)[None] * 100.0, torch.eye(2, dtype=D)[None]
+    _, _, d_big = kalman_update(x0, P, r, H, big, gate=9.0)
+    _, _, d_gate = kalman_update(x0, P, r, H, big, gate=9.0, R_gate=small)
+    assert bool(d_big.accepted[0])
+    assert not bool(d_gate.accepted[0])
+    assert float(d_gate.nis[0]) == pytest.approx(25.0 / 2.0)
+
+
+def test_gps_models_are_exclusive() -> None:
+    base = FilterConfig()
+    with pytest.raises(ValueError, match="alternatives"):
+        base.gnss.model_validate(
+            {**base.gnss.model_dump(), "error_state": True, "corr_sigma": True}
+        )
 
 
 def test_linear_case_equals_batch_weighted_least_squares() -> None:
