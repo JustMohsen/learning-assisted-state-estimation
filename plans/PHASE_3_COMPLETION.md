@@ -250,7 +250,7 @@ Low NIS together with high NEES is P2's signature of a wrong error structure. Th
 *Sequence and search order (D28).*
 
 Before the first batch:
-1. **Trace the failing simulation test** (`test_clean_scenario_tracks_truth`, ≤ 1 h; WP6 item pulled forward). The simulation runs the filter's built-in class defaults, not `parameters.yaml`, so the cause is either in code every configuration shares, which would affect WP5, or in a path we no longer use. Switching the simulation to the real configuration stays in WP6 (new thresholds).
+1. **Trace the failing simulation test** (`test_clean_scenario_tracks_truth`, ≤ 1 h; WP6 item pulled forward). **Done 3 December:** a simulator/filter wheel-model mismatch, not a filter bug (worklog). The simulation runs the filter's built-in class defaults, not `parameters.yaml`, so the cause is either in code every configuration shares, which would affect WP5, or in a path we no longer use. Switching the simulation to the real configuration stays in WP6 (new thresholds).
 2. **Write the WP5 driver.** Coordinate search is sequential: each stage's winner is the base of the next. The driver runs it unattended:
    - each stage's tests in parallel, packed with the other configurations;
    - applies the tuning rule and the constraints itself;
@@ -276,7 +276,7 @@ Then the finalists: both modes on all 22 training days, the split-half stability
 - **RTS smoother** on the same data (segments; stored F, Q and P). It should do at least as well as the filter, and its residuals show which states the filter estimates poorly. Optional GTSAM cross-check.
 - **Stationary-period check:** no motion beyond what bias explains (shares data analysis with WP1.4).
 - **Simulation re-run** of the final configuration on all scenarios. The realistic-scenario NEES should come down from 10.5.
-- **Pre-existing failure:** `test_clean_scenario_tracks_truth` fails (position RMSE 0.124 m vs 0.05 m) since before WP0 (a642d25 and later). The data-backed validation tests never run in CI. Trace it here (worklog, 3 December).
+- **Pre-existing failure, resolved 3 December (WP5 pre-step):** `test_clean_scenario_tracks_truth` had failed since 15 November. Cause: the 15 November wheel-model change (R2, commit 0ff1ba5) updated the filter (pitch-independent rolling speed) but not the simulator, which kept body-x velocity (v cos(pitch)). Fixed in the simulator, which now also simulates the encoder pitch-rate term (chassis rocking, R_w × pitch rate, 0.24 m), with a test that ties the simulator to the filter's wheel update. Still to do here: refit the realistic scenario's wheel noise (fitted to real residuals that contain the rocking term, so it now partly double-counts it); re-run the Phase 3 report's simulation numbers, which predate the fix.
 
 ### WP7. Final evaluation and acceptance (R9, scope locked)
 

@@ -52,6 +52,8 @@ class WheelErrors(Config):
     track_width_m: float = 0.560  # Phase 1 estimate
     noise_mps: float = 0.02
     slip: SlipConfig = SlipConfig()
+    encoder_pitch_coef_m: float = 0.24  # encoders count wheel rotation relative to the chassis:
+    # reported speed += R_w * body pitch rate (Phase 3 review R2; ~ wheel radius, data 0.17-0.24 m)
 
 
 class GpsErrors(Config):

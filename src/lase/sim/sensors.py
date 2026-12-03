@@ -130,10 +130,28 @@ class WheelSim:
 def simulate_wheels(
     traj: TruthTrajectory, t_us: I64, err: WheelErrors, rng: np.random.Generator
 ) -> WheelSim:
-    """Left/right wheel speeds at the axle centre with scale, noise and slip episodes."""
+    """Left/right wheel speeds at the axle centre with scale, noise and slip episodes.
+
+    The base speed is the **rolling speed** of the axle centre: the component of its velocity
+    perpendicular to the axle (signed forward), which does not depend on chassis pitch; a
+    wheel rolls along the ground however the body tilts. This matches the filter's wheel model
+    (``lase.filter.updates.rolling_direction``, Phase 3 review R2), which uses its horizontal
+    part (equal on level ground; < 0.1% apart on campus slopes). The body-x velocity used
+    before shrank with pitch (v cos(pitch)) and made even the clean scenario inconsistent with
+    the filter.
+
+    The encoders sit on the chassis and count the wheel's rotation **relative to the chassis**,
+    so chassis rocking adds ``encoder_pitch_coef_m * q`` (q = body pitch rate) to both wheels,
+    as in the filter's wheel model. A steady lean adds nothing; the integrated effect is
+    R_w x (change in pitch), bounded. It is added after slip (body rotation, not wheel-ground
+    slip) and before noise.
+    """
     st = traj.at(t_us)
-    v_b = np.einsum("qji,qj->qi", st.C_wb, st.v_w)
-    v, r = v_b[:, 0], st.omega_b[:, 2]
+    axle = st.C_wb[:, :, 1]  # body y (axle) in world
+    u_perp = st.v_w - np.einsum("qi,qi->q", st.v_w, axle)[:, None] * axle
+    fwd = np.cross(axle, np.array([0.0, 0.0, 1.0]))  # horizontal, perpendicular to the axle
+    v = np.sign(np.einsum("qi,qi->q", u_perp, fwd)) * np.linalg.norm(u_perp, axis=1)
+    r = st.omega_b[:, 2]
     half = 0.5 * err.track_width_m
     left = err.speed_scale * (v + r * half)  # positive yaw (right turn): left faster
     right = err.speed_scale * (v - r * half)
@@ -153,6 +171,9 @@ def simulate_wheels(
         else:
             left[m] *= k
             right[m] *= k
+    rock = err.encoder_pitch_coef_m * st.omega_b[:, 1]  # chassis rocking seen by the encoders
+    left = left + rock
+    right = right + rock
     left = left + rng.normal(0, 1, len(t_us)) * err.noise_mps
     right = right + rng.normal(0, 1, len(t_us)) * err.noise_mps
     return WheelSim(left, right, slip, spans)

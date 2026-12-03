@@ -237,7 +237,7 @@ def update_wheel(
     H = torch.zeros(B, 1, N_ERR, dtype=P.dtype)
     H[:, 0, V_] = s[:, None] * f
     H[:, 0, TH] = s[:, None] * dvroll_dth
-    H[:, 0, WS] = v_roll
+    H[:, 0, WS] = v_roll[:, None]  # (B, 1): batch-safe (a bare (B,) only broadcasts for B = 1)
     R = (cfg.sigma_mps**2 * learned.wheel_var_mult[:, 0])[:, None, None]
     return kalman_update(
         state,

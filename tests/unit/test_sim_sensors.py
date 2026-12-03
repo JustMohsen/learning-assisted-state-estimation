@@ -81,6 +81,71 @@ def test_wheels_scale_and_track(traj) -> None:  # type: ignore[no-untyped-def]
     assert not wh.slip.any()
 
 
+def _pitched_circle(pitch: np.ndarray | float) -> Reference:
+    ref = _circle_reference()
+    rpy = ref.gt.rpy.copy()
+    s = (ref.gt.t_us - T0) * 1e-6
+    rpy[:, 1] = pitch(s) if callable(pitch) else pitch
+    gt = GroundTruth(t_us=ref.gt.t_us, p_w=ref.gt.p_w, rpy=rpy, flags=ref.gt.flags)
+    return Reference(gt=gt, nodes=ref.nodes)
+
+
+@pytest.mark.parametrize(
+    "pitch",
+    [0.12, lambda s: 0.08 * np.sin(2 * np.pi * 0.5 * s)],  # steady 7 deg lean; rocking at 0.5 Hz
+    ids=["steady_lean", "rocking"],
+)
+def test_simulated_wheels_match_the_filters_wheel_model(pitch) -> None:  # type: ignore[no-untyped-def]
+    """The simulator and the filter must share one wheel model (Phase 3 review R2): the wheel
+    rolls along the ground however the chassis leans (a steady lean changes nothing), and the
+    encoders count rotation relative to the chassis (rocking adds R_w x pitch rate). The
+    simulator once used body-x velocity, v cos(pitch), which broke the clean scenario from 15
+    November to 3 December 2026. Checked through the filter's own wheel update: zero
+    innovation for the true state."""
+    import torch
+
+    from lase.filter.learned import HeadOutputs
+    from lase.filter.params import FilterConfig, FilterParams
+    from lase.filter.so3 import matrix_to_quat
+    from lase.filter.state import N_ERR, NavState
+    from lase.filter.updates import update_wheel
+
+    traj = truth_from_reference(_pitched_circle(pitch))
+    t = _mid(200)
+    err = WheelErrors(speed_scale=1.0, noise_mps=0)
+    wh = simulate_wheels(traj, t, err, np.random.default_rng(0))
+    v_sim = 0.5 * (wh.left + wh.right)
+    st = traj.at(t)
+    q = st.omega_b[:, 1]
+    np.testing.assert_allclose(v_sim, V + err.encoder_pitch_coef_m * q, atol=1e-4)
+    if not callable(pitch):
+        np.testing.assert_allclose(v_sim, V, atol=1e-4)  # not V cos(pitch) = 0.993 V
+
+    cfg = FilterConfig()
+    wheel_cfg = cfg.wheel.model_copy(update={"encoder_pitch_coef_m": err.encoder_pitch_coef_m})
+    params = FilterParams.build(load_calibration(), cfg)
+    lever = np.asarray(params.l_imu, dtype=np.float64)
+    v_imu = st.v_w + np.einsum("qij,qj->qi", st.C_wb, np.cross(st.omega_b, lever))
+    n = len(t)
+    D = torch.float64
+    x = NavState(
+        torch.tensor(st.p_w, dtype=D),
+        torch.tensor(v_imu, dtype=D),
+        matrix_to_quat(torch.tensor(st.C_wb, dtype=D)),
+        torch.zeros(n, 3, dtype=D),
+        torch.zeros(n, 3, dtype=D),
+        torch.zeros(n, 1, dtype=D),
+        torch.ones(n, 1, dtype=D),
+        torch.zeros(n, 4, dtype=D),  # GPS error: fast N/E, slow N/E
+        torch.zeros(n, 2, dtype=D),  # terrain gradient
+    )
+    z = torch.tensor(v_sim, dtype=D)
+    P = torch.eye(N_ERR, dtype=D).expand(n, N_ERR, N_ERR).clone()
+    omega = torch.tensor(st.omega_b, dtype=D)
+    _, _, diag = update_wheel(x, P, z, z, omega, params, wheel_cfg, HeadOutputs.neutral(n))
+    assert float(diag.innovation.abs().max()) < 1e-6
+
+
 def test_wheel_slip_marks_episodes(traj) -> None:  # type: ignore[no-untyped-def]
     err = WheelErrors(noise_mps=0, slip=SlipConfig(rate_per_min=10.0, asymmetric_prob=0.0))
     wh = simulate_wheels(traj, _mid(), err, np.random.default_rng(1))

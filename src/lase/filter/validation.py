@@ -101,9 +101,20 @@ def monte_carlo_propagation(
 def run_sim_scenario(
     scenario: str, date: dt.date = dt.date(2013, 1, 10), cfg: FilterConfig | None = None
 ) -> dict[str, Any]:
-    """Run the baseline on a simulated session and return accuracy/consistency/bias results."""
-    cfg = cfg or FilterConfig()
-    run = simulate_session(date, load_scenario(scenario))
+    """Run the baseline on a simulated session and return accuracy/consistency/bias results.
+
+    Default filter: the ``FilterConfig`` class defaults, with the wheel-encoder pitch-rate
+    coefficient of the scenario (the encoder model is structural knowledge, like the lever
+    arms, so the filter's wheel model matches the simulated encoders).
+    """
+    sim_cfg = load_scenario(scenario)
+    if cfg is None:
+        base = FilterConfig()
+        wheel = base.wheel.model_copy(
+            update={"encoder_pitch_coef_m": sim_cfg.wheels.encoder_pitch_coef_m}
+        )
+        cfg = base.model_copy(update={"wheel": wheel})
+    run = simulate_session(date, sim_cfg)
     params = replace(
         FilterParams.build(load_calibration(), cfg), wheel_scale=run.truth.wheel_speed_scale
     )
