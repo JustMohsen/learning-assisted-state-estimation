@@ -263,6 +263,7 @@ Before the first batch:
    - **Logs:** `decisions.md` and `search_log.json` are rewritten after every decision; `final_overrides.yaml` holds the result. Adopting it into `parameters.yaml` is the user's decision.
    - **Second pass (s6):** finer factors (GPS σ ×0.8 / ×1.25; moved knobs ×0.7 / ×1.4), one extra step at most.
    - **Start priors:** grid position 0.05–1.0 m × velocity 0.15–0.6 m/s, short runs to 120 s. Adopted if the band score (mean |ln z| of the along-track, cross-track and heading normalised errors at 10–120 s) improves by more than 0.02 and the band status does not get worse.
+   - **Batches with a decision window (user request, 3 December):** `scripts/wp5_runner.py` runs the driver one batch at a time (`--max-batches 1`). After each batch the user can, within 10 minutes, continue, pause, change the number of workers or the priority, or stop. Without a decision, the next batch starts with the same settings. Decisions go into `reports/phase3_baseline/wp5/logs/control.txt` and apply at the next batch boundary. Background priority (`taskpolicy -b nice -n 10`, 5 workers) leaves the performance cores free while the laptop is in use.
    - **Tested:** 9 unit tests on a synthetic evaluator (bracketing and stepping to a known optimum, grouped multipliers, constraints, the 6-of-8-days rule, combination checks, resume without re-runs, failed runs), plus an end-to-end smoke test (2 days × 12 min).
 
 Stages (development days, injected-outage mode; each compared with the current base):

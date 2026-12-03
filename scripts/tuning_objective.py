@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import math
 import sys
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -38,8 +39,10 @@ from lase.utils.paths import repo_root
 ROOT = repo_root() / "reports" / "phase3_baseline" / "scorecard"
 
 
-def _load(tag: str, mode: str) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
-    d = ROOT / tag
+def _load(
+    tag: str, mode: str, root: Path = ROOT
+) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    d = root / tag
     if not (d / "summary.csv").exists():
         raise SystemExit(f"{tag}: no summary.csv in {d}")
     summ = pd.read_csv(d / "summary.csv")
@@ -58,6 +61,7 @@ def main() -> int:
     ap.add_argument("ref")
     ap.add_argument("cands", nargs="+")
     ap.add_argument("--mode", default="outages")
+    ap.add_argument("--root", default=str(ROOT), help="folder holding the runs (WP5: .../wp5)")
     ap.add_argument("--per-day", action="store_true", help="print the per-session J")
     ap.add_argument("--out", default=None, help="write the table to this CSV")
     ap.add_argument(
@@ -80,10 +84,11 @@ def main() -> int:
         min_days_frac=o.min_days_frac,
         max_day_loss_frac=o.max_day_loss_frac,
     )
-    ref, ref_rows = _load(a.ref, a.mode)
+    root = Path(a.root)
+    ref, ref_rows = _load(a.ref, a.mode, root)
     table, per_day = [], {}
     for tag in a.cands:
-        cand, rows = _load(tag, a.mode)
+        cand, rows = _load(tag, a.mode, root)
         if a.targeted:
             v = targeted_verdict(cand, ref, rows, ref_rows, a.targeted, s)
             rule = {

@@ -322,6 +322,10 @@ History:
   - **Smoke test** (2 days × 12 min, stages priors / s0 / s1 / s2; 6 min): every stage path ran, overrides composed (stage candidates inherit the adopted priors), and the logs were written. The 12-min windows fail cov95 from start transients, so the J values there mean nothing.
   - **Start priors, smoke evidence** (8 samples per horizon): the position prior dominated the 10 s under-confidence. Normalised errors along / cross at 10 s were 0.23 / 0.39 with 0.5 m and 0.86 / 0.88 with 0.05 m; the score went 0.45 -> 0.31 (0.25 m) -> 0.24 (0.1 m) -> 0.23 (0.05 m), flattening. The grid was widened twice because the smallest value kept winning. The velocity prior hardly matters. What remains is not a prior effect: along-track slightly overconfident at 30-60 s (1.3-1.4) and cross-track under-confident at 60 s (0.54), process-noise questions for s4 / s5, with the full band checked on the finalists.
   - Tests: 9 new unit tests for the engine; 152 unit and 33 validation tests pass.
+- 2026-12-03: **WP5 run logistics.** Measured: 16 GB RAM, 4 performance + 6 efficiency cores; one worker peaks at 0.7 GB on 20 min of a session. 10 workers would make the laptop sluggish while in use.
+  - **Driver options:** `--max-batches N` (pause before the (N+1)-th new batch and name it; relaunching continues from the cache), `--until STAGE` (every stage up to STAGE). `scripts/tuning_objective.py --root DIR` compares the WP5 runs.
+  - **`scripts/wp5_runner.py`** loops: one batch at a time, then a 10-minute decision window (control file: continue / pause / workers N / priority normal|background / stop). With no decision, the next batch runs with the same settings. Tested with a fake driver: pause held beyond the window, a worker change applied to the next batch, automatic continue, taking over a batch already running, a failing driver stopping the runner.
+  - **Launched 13:13:** batch 1 (start priors) with 5 workers at background priority, under `caffeinate`, detached. The runner took over at 13:18.
 ## Summary
 
 **Phase 3 is complete** (15 November 2026, ~06:30), pending review.

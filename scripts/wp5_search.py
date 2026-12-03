@@ -4,6 +4,8 @@ protocol and knobs, D28 sequence), run unattended.
     uv run python scripts/wp5_search.py [--out DIR] [--stages priors,s1,...] [--workers N]
     uv run python scripts/wp5_search.py --dry-run          # the plan, no runs
     uv run python scripts/wp5_search.py --smoke --out DIR  # 2 days x 12 min, end to end
+    uv run python scripts/wp5_search.py --until s2       # every stage up to s2, then stop
+    uv run python scripts/wp5_search.py --max-batches 1  # one new batch, then pause (check-in)
 
 Stages (each compared with the current best, the "base"):
 - priors: start priors (position, velocity) in short GPS-free runs, scored on the
@@ -48,6 +50,7 @@ from lase.utils.paths import repo_root
 from lase.utils.provenance import git_state
 
 MODE = "outages"
+ORDER = ("priors", "s0", "s1", "s2", "s3", "s4", "s5", "s6")  # each stage builds on the ones before
 DR_STARTS_MIN = (5.0, 15.0, 25.0, 35.0)  # as scripts/dr_consistency.py
 PRIOR_GRID = {
     "filter.prior.pos_m": (0.05, 0.1, 0.25, 0.5, 1.0),  # the smallest kept winning the smoke test
@@ -114,6 +117,23 @@ def nest(overrides: Overrides) -> dict[str, Any]:
     return out
 
 
+class PauseForApproval(Exception):
+    """Raised before a batch when this launch's batch budget is used up (``--max-batches``)."""
+
+
+class BatchBudget:
+    """At most ``limit`` new batches per launch (None = no limit). Cached runs cost nothing, so
+    relaunching continues with the next batch."""
+
+    def __init__(self, limit: int | None) -> None:
+        self.limit, self.used = limit, 0
+
+    def take(self, what: str) -> None:
+        if self.limit is not None and self.used >= self.limit:
+            raise PauseForApproval(what)
+        self.used += 1
+
+
 def _params(override_file: Path) -> Parameters:
     return load_parameters(overrides=[override_file])
 
@@ -121,8 +141,16 @@ def _params(override_file: Path) -> Parameters:
 class ScorecardEvaluator:
     """Runs candidate configurations (cached on disk) and returns their statistics."""
 
-    def __init__(self, out: Path, dates: list[dt.date], workers: int, max_minutes: float | None):
+    def __init__(
+        self,
+        out: Path,
+        dates: list[dt.date],
+        workers: int,
+        max_minutes: float | None,
+        budget: BatchBudget,
+    ):
         self.out, self.dates, self.workers, self.max_minutes = out, dates, workers, max_minutes
+        self.budget = budget
 
     def _load(self, tag: str) -> RunStats:
         d = self.out / tag
@@ -144,6 +172,9 @@ class ScorecardEvaluator:
     def __call__(self, cands: dict[str, Overrides]) -> dict[str, RunStats]:
         todo = {t: o for t, o in cands.items() if not self._cached(t, o)}
         if todo:
+            self.budget.take(
+                f"scorecard runs {sorted(todo)} ({len(todo) * len(self.dates)} sessions)"
+            )
             runs = {}
             for tag, o in todo.items():
                 d = self.out / tag
@@ -178,7 +209,9 @@ class ScorecardEvaluator:
         return {t: self._load(t) for t in cands}
 
 
-def tune_priors(out: Path, dates: list[dt.date], workers: int, base: Parameters) -> Overrides:
+def tune_priors(
+    out: Path, dates: list[dt.date], workers: int, base: Parameters, budget: BatchBudget
+) -> Overrides:
     """Stage 'priors': start priors on the short-horizon dead-reckoning band (D12)."""
     d = out / "priors"
     d.mkdir(parents=True, exist_ok=True)
@@ -195,6 +228,9 @@ def tune_priors(out: Path, dates: list[dt.date], workers: int, base: Parameters)
     if stale:
         print("priors: the grid changed since the cached runs; rerunning", flush=True)
     if not cached.exists() or stale:
+        budget.take(
+            f"priors: {len(variants)} variants x {len(dates)} days x {len(DR_STARTS_MIN)} starts"
+        )
         cfgs = {}
         for name, o in variants.items():
             f = d / f"{name}.yaml"
@@ -272,11 +308,33 @@ def write_log(search: CoordinateSearch, out: Path, extra: dict[str, Any]) -> Non
     (out / "decisions.md").write_text("\n".join(lines))
 
 
+def _pause(out: Path, budget: BatchBudget, next_batch: str) -> int:
+    msg = (
+        f"{time.strftime('%H:%M')} paused after {budget.used} new batch(es) (--max-batches). "
+        f"Next: {next_batch}"
+    )
+    print(msg, flush=True)
+    (out / "next_batch.txt").write_text(msg + "\n")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--out", default=str(repo_root() / "reports" / "phase3_baseline" / "wp5"))
-    ap.add_argument("--stages", default="priors,s0,s1,s2,s3,s4,s5,s6")
+    ap.add_argument("--stages", default=",".join(ORDER))
+    ap.add_argument(
+        "--until",
+        choices=ORDER,
+        default=None,
+        help="run every stage up to and including this one (earlier ones replay from cache)",
+    )
     ap.add_argument("--workers", type=int, default=10)
+    ap.add_argument(
+        "--max-batches",
+        type=int,
+        default=None,
+        help="run at most this many new batches, then pause (relaunch to continue)",
+    )
     ap.add_argument("--smoke", action="store_true", help="2 development days x 12 min")
     ap.add_argument("--dry-run", action="store_true", help="print the plan, run nothing")
     a = ap.parse_args()
@@ -288,6 +346,8 @@ def main() -> int:
     if a.smoke:
         dates, max_minutes = dates[:2], 12.0
     stages = [s.strip() for s in a.stages.split(",")]
+    if a.until:
+        stages = list(ORDER[: ORDER.index(a.until) + 1])
     plan = [s for s in first_pass() if s.name in stages]
     if a.dry_run:
         print(f"dates {[d.isoformat() for d in dates]}, mode {MODE}, out {out}")
@@ -324,8 +384,15 @@ def main() -> int:
         "started": time.strftime("%Y-%m-%d %H:%M:%S"),
         "git": git_state(),
     }
-    priors = tune_priors(out, dates, a.workers, P) if "priors" in stages else {}
-    evaluator = ScorecardEvaluator(out, dates, a.workers, max_minutes)
+    budget = BatchBudget(a.max_batches)
+    try:
+        priors = tune_priors(out, dates, a.workers, P, budget) if "priors" in stages else {}
+    except PauseForApproval as nxt:
+        return _pause(out, budget, str(nxt))
+    if "s0" not in stages:
+        print(f"{time.strftime('%H:%M')} stopped after the priors (--until priors)", flush=True)
+        return 0
+    evaluator = ScorecardEvaluator(out, dates, a.workers, max_minutes, budget)
     search = CoordinateSearch(
         evaluate=evaluator,
         defaults=P.model_dump(),
@@ -333,15 +400,22 @@ def main() -> int:
         base_tag="s0-reference",
         on_decision=lambda s: write_log(s, out, extra),
     )
-    search.reference(priors)
-    write_log(search, out, extra)
-    for stage in plan:
-        print(f"{time.strftime('%H:%M')} stage {stage.name}: base {search.base_tag}", flush=True)
-        search.run_stage(stage)
-    if "s6" in stages:
-        stage = second_pass(search, priors)
-        print(f"{time.strftime('%H:%M')} stage s6 {[k.name for k in stage.knobs]}", flush=True)
-        search.run_stage(stage)
+    try:
+        search.reference(priors)
+        write_log(search, out, extra)
+        for stage in plan:
+            print(
+                f"{time.strftime('%H:%M')} stage {stage.name}: base {search.base_tag}", flush=True
+            )
+            search.run_stage(stage)
+        if "s6" in stages:
+            stage = second_pass(search, priors)
+            print(f"{time.strftime('%H:%M')} stage s6 {[k.name for k in stage.knobs]}", flush=True)
+            search.run_stage(stage)
+    except PauseForApproval as nxt:
+        if search.stats:
+            write_log(search, out, extra)
+        return _pause(out, budget, str(nxt))
     (out / "final_overrides.yaml").write_text(yaml.safe_dump(nest(search.base), sort_keys=True))
     write_log(search, out, {**extra, "finished": time.strftime("%Y-%m-%d %H:%M:%S")})
     print(
