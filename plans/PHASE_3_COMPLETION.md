@@ -258,6 +258,13 @@ Before the first batch:
    - starts the next stage from the winner;
    - logs every run and decision.
 
+   **Done 3 December:** `scripts/wp5_search.py` (stages and knobs below), on `lase.evaluation.search` (the engine) and `run_scorecards` (several configurations in one worker pool).
+   - **Resume:** each run is a folder under `reports/phase3_baseline/wp5/` with its override file. A restart reuses finished runs, and a folder can never stand for a different configuration.
+   - **Logs:** `decisions.md` and `search_log.json` are rewritten after every decision; `final_overrides.yaml` holds the result. Adopting it into `parameters.yaml` is the user's decision.
+   - **Second pass (s6):** finer factors (GPS σ ×0.8 / ×1.25; moved knobs ×0.7 / ×1.4), one extra step at most.
+   - **Start priors:** grid position 0.05–1.0 m × velocity 0.15–0.6 m/s, short runs to 120 s. Adopted if the band score (mean |ln z| of the along-track, cross-track and heading normalised errors at 10–120 s) improves by more than 0.02 and the band status does not get worse.
+   - **Tested:** 9 unit tests on a synthetic evaluator (bracketing and stepping to a known optimum, grouped multipliers, constraints, the 6-of-8-days rule, combination checks, resume without re-runs, failed runs), plus an end-to-end smoke test (2 days × 12 min).
+
 Stages (development days, injected-outage mode; each compared with the current base):
 - **Stage 0, reference:** the current configuration. In the same batch, the start priors in short runs (first 10 min of each session, no GPS), scored on the short-horizon dead-reckoning band with `scripts/dr_consistency.py` (D12). They have their own metric, so they do not wait for the other stages.
 - **Stage 1, cheap single runs, in parallel:** Earth rate off; vertical mode `level`; encoder pitch coefficient 0.20 m. If more than one is adopted, their combination is verified in one more run. They go first because they are cheap and move the optimum for everything after.

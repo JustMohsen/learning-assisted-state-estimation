@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import os
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import replace
 from typing import Any, Literal
@@ -192,9 +192,12 @@ def _scorecard_worker(args: tuple[Any, ...]) -> Any:
     import torch
 
     torch.set_num_threads(1)
-    date, cfg, mode, params = args
+    date, cfg, mode, params, *rest = args
+    max_minutes = rest[0] if rest else None
     try:
-        return run_session(date, cfg, mode, params=params, with_scorecard=True)
+        return run_session(
+            date, cfg, mode, max_minutes=max_minutes, params=params, with_scorecard=True
+        )
     except Exception as exc:  # keep the other sessions; report the failure in the table
         return {"date": date.isoformat(), "mode": mode, "error": repr(exc)}, None
 
@@ -226,6 +229,115 @@ def run_scorecard(
                 flush=True,
             )
         return out
+
+
+def run_scorecards(
+    runs: Mapping[str, Parameters],
+    dates: Sequence[dt.date],
+    modes: Sequence[Mode],
+    workers: int | None = None,
+    max_minutes: float | None = None,
+) -> dict[str, list[tuple[dict[str, Any], dict[str, np.ndarray] | None]]]:
+    """Scorecard runs of several configurations in **one** worker pool (WP5 packing).
+
+    ``runs`` maps a tag to its parameters (filter configuration included). All
+    (tag, date, mode) jobs share the pool, so cores stay busy while the longest session of one
+    configuration finishes. Returns, per tag, one ``(row, node_arrays)`` per (date, mode) in
+    date-major order, as :func:`run_scorecard`. ``max_minutes`` is for smoke tests only.
+    """
+    import time
+
+    jobs = [
+        (tag, (d, P.filter, m, P, max_minutes))
+        for tag, P in runs.items()
+        for d in dates
+        for m in modes
+    ]
+    n = workers or max(1, (os.cpu_count() or 2) - 2)
+    t0 = time.time()
+    out: dict[str, list[Any]] = {tag: [] for tag in runs}
+    slots: list[Any] = [None] * len(jobs)
+    with ProcessPoolExecutor(max_workers=n) as ex:
+        futures = {ex.submit(_scorecard_worker, j): i for i, (_, j) in enumerate(jobs)}
+        for k, f in enumerate(as_completed(futures), 1):
+            i = futures[f]
+            slots[i] = f.result()
+            row = slots[i][0]
+            status = f"error {row['error']}" if "error" in row else f"{row.get('wall_s', 0):.0f} s"
+            print(
+                f"[{time.time() - t0:6.0f} s] {k}/{len(jobs)} done: {jobs[i][0]} {row['date']} "
+                f"{row['mode']} ({status})",
+                flush=True,
+            )
+    for (tag, _), res in zip(jobs, slots, strict=True):
+        out[tag].append(res)
+    return out
+
+
+def summarize_scorecard(
+    results: Sequence[tuple[dict[str, Any], dict[str, np.ndarray] | None]],
+    modes: Sequence[Mode],
+    params: Parameters,
+) -> list[dict[str, Any]]:
+    """One pooled row per mode (``pool_sessions``) with the D1 and D22 acceptance checks.
+
+    The checks are computed for every mode: the WP5 screening runs use the injected-outage
+    mode only, and its constraints are checked on that run (D24).
+    """
+    s = scorecard_settings(params)
+    acc = params.evaluation.acceptance
+    summary = []
+    for m in modes:
+        ok = [(r, n) for r, n in results if r["mode"] == m and n is not None]
+        row: dict[str, Any] = {
+            "mode": m,
+            **sc.pool_sessions([r for r, _ in ok], [n for _, n in ok], s),
+        }
+        row["failed_sessions"] = sum(1 for r, n in results if r["mode"] == m and n is None)
+        row.update(
+            sc.acceptance_checks(
+                row,
+                acc.nees_pos_mean_max,
+                acc.nees_pos_cov95_min,
+                acc.excursion_longest_max_s,
+                acc.excursion_frac_max,
+                acc.lockout_good_fixes_max,
+            )
+        )
+        summary.append(row)
+    return summary
+
+
+def run_dr_consistency(
+    cfgs: Mapping[str, FilterConfig],
+    dates: Sequence[dt.date],
+    horizons_s: Sequence[float],
+    starts_min: Sequence[float],
+    params: Parameters,
+    workers: int | None = None,
+    run_margin_min: float = 0.5,
+) -> list[dict[str, Any]]:
+    """GPS-free runs from reference starts (``starts_min`` into each session) for each
+    configuration, scored at ``horizons_s`` (``lase.evaluation.dead_reckoning``). Runs end
+    ``run_margin_min`` after the last horizon. One row per (variant, date, start, horizon)."""
+    from lase.evaluation.dead_reckoning import horizon_rows
+
+    run_min = max(horizons_s) / 60 + run_margin_min
+    jobs: list[tuple[Any, ...]] = []
+    tags = []
+    for name, cfg in cfgs.items():
+        for d in dates:
+            for st in starts_min:
+                jobs.append((d, cfg, "nogps", run_min, st, True))
+                tags.append((name, d, st))
+    results = run_many(jobs, workers=workers, params=params)
+    refs = {d: load_reference_for(d) for d in dates}
+    rows: list[dict[str, Any]] = []
+    for (name, d, st), res in zip(tags, results, strict=True):
+        if res is None or not isinstance(res, tuple):
+            continue
+        rows.extend(horizon_rows(name, d.isoformat(), st, res[2], refs[d], horizons_s))
+    return rows
 
 
 def run_chain(
@@ -308,4 +420,11 @@ def run_many(
         return list(ex.map(_worker, full))
 
 
-__all__ = ["replace", "run_many", "run_session"]
+__all__ = [
+    "replace",
+    "run_dr_consistency",
+    "run_many",
+    "run_scorecards",
+    "run_session",
+    "summarize_scorecard",
+]

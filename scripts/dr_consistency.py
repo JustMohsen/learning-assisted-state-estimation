@@ -18,15 +18,11 @@ from __future__ import annotations
 
 import sys
 import time
-from typing import Any
 
-import numpy as np
 import pandas as pd
 
-from lase.data.reference import Reference
-from lase.data.session import load_reference_for
-from lase.evaluation.estimate import NavEstimate
-from lase.filter.experiment import run_many
+from lase.evaluation.dead_reckoning import summarize_dr
+from lase.filter.experiment import run_dr_consistency
 from lase.filter.params import FilterConfig, load_filter_config
 from lase.parameters import load_parameters
 from lase.utils.paths import repo_root
@@ -56,35 +52,6 @@ def variants() -> dict[str, FilterConfig]:
     return out
 
 
-def _wrap(a: np.ndarray) -> np.ndarray:
-    return (a + np.pi) % (2 * np.pi) - np.pi
-
-
-def normalised_errors(est: NavEstimate, ref: Reference) -> dict[str, np.ndarray]:
-    """Per-output-sample position/heading NEES and along/cross-track normalised errors."""
-    gt = ref.gt
-    ok = gt.valid
-    t_ref = gt.t_us[ok]
-    p_ref = np.c_[
-        np.interp(est.t_us, t_ref, gt.p_w[ok, 0]), np.interp(est.t_us, t_ref, gt.p_w[ok, 1])
-    ]
-    yaw_ref = np.interp(est.t_us, t_ref, np.unwrap(gt.rpy[ok, 2]))
-    assert est.cov is not None
-    e = est.pos_ne - p_ref
-    Pp = est.cov[:, :2, :2]
-    nees_pos = np.einsum("ni,nij,nj->n", e, np.linalg.inv(Pp), e)
-    eh = _wrap(est.heading - yaw_ref)
-    nees_head = eh**2 / est.cov[:, 4, 4]
-    u = np.c_[np.cos(yaw_ref), np.sin(yaw_ref)]  # travel direction (north, east)
-    n = np.c_[-u[:, 1], u[:, 0]]
-    out = {"t_us": est.t_us, "nees_pos": nees_pos, "nees_head": nees_head}
-    for name, d in (("along", u), ("cross", n)):
-        var = np.einsum("ni,nij,nj->n", d, Pp, d)
-        out[f"z_{name}"] = (e * d).sum(1) / np.sqrt(var)
-        out[f"err_{name}"] = (e * d).sum(1)
-    return out
-
-
 def main() -> int:
     names = sys.argv[1:] or list(variants())
     built_in = variants()
@@ -93,57 +60,16 @@ def main() -> int:
     P = load_parameters()
     dates = list(P.evaluation.dev_sessions)  # development set (decision D3)
     horizons = P.evaluation.acceptance.dr_horizons_s
-    run_min = max(horizons) / 60 + RUN_MARGIN_MIN
-    jobs: list[tuple[Any, ...]] = []
-    tags = []
-    for name, cfg in cfgs.items():
-        for d in dates:
-            for s in STARTS_MIN:
-                jobs.append((d, cfg, "nogps", run_min, s, True))
-                tags.append((name, d, s))
     t0 = time.time()
-    results = run_many(jobs, workers=8, params=P)
-    refs = {d: load_reference_for(d) for d in dates}
-    rows = []
-    for (name, d, s), res in zip(tags, results, strict=True):
-        if res is None or not isinstance(res, tuple):
-            continue
-        est = res[2]
-        if len(est) == 0:
-            continue
-        ne = normalised_errors(est, refs[d])
-        t = (ne["t_us"] - ne["t_us"][0]) * 1e-6
-        for h in horizons:
-            i = int(np.searchsorted(t, h))
-            if i >= len(t) or abs(t[i] - h) > 1.0:
-                continue
-            rows.append(
-                {
-                    "variant": name,
-                    "date": d.isoformat(),
-                    "start_min": s,
-                    "horizon_s": h,
-                    **{k: float(v[i]) for k, v in ne.items() if k != "t_us"},
-                }
-            )
+    rows = run_dr_consistency(
+        cfgs, dates, horizons, STARTS_MIN, P, workers=8, run_margin_min=RUN_MARGIN_MIN
+    )
     df = pd.DataFrame(rows)
     out = repo_root() / "reports" / "phase3_baseline"
     df.to_csv(out / "dr_consistency_runs.csv", index=False, float_format="%.5g")
-    g = df.groupby(["variant", "horizon_s"])
-    summary = pd.DataFrame(
-        {
-            "n": g.size(),
-            "nees_pos_mean": g["nees_pos"].mean(),  # ideal 2
-            "nees_pos_median": g["nees_pos"].median(),  # ideal ~1.39 (chi2, 2 dof)
-            "nees_head_mean": g["nees_head"].mean(),  # ideal 1
-            "z_along_rms": g["z_along"].apply(lambda x: float(np.sqrt((x**2).mean()))),
-            "z_cross_rms": g["z_cross"].apply(lambda x: float(np.sqrt((x**2).mean()))),
-            "err_along_rms_m": g["err_along"].apply(lambda x: float(np.sqrt((x**2).mean()))),
-            "err_cross_rms_m": g["err_cross"].apply(lambda x: float(np.sqrt((x**2).mean()))),
-        }
-    ).reset_index()
+    summary = summarize_dr(df)
     summary.to_csv(out / "dr_consistency_summary.csv", index=False, float_format="%.4g")
-    print(f"{len(jobs)} runs in {time.time() - t0:.0f} s")
+    print(f"{len(cfgs) * len(dates) * len(STARTS_MIN)} runs in {time.time() - t0:.0f} s")
     print(summary.round(2).to_string(index=False))
     return 0
 

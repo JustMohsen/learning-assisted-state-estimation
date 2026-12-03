@@ -6,7 +6,7 @@
 TAG names the output folder: reports/phase3_baseline/scorecard/TAG/ with
 - sessions.csv: one row per (session, mode);
 - summary.csv: one pooled row per mode (graph-node accuracy and NEES, NIS, whiteness, GPS
-  diagnostics), with the D1 and D22 acceptance checks for the with-GPS mode;
+  diagnostics), with the D1 and D22 acceptance checks for every mode;
 - provenance.json: git state, overrides, dates, the parameters snapshot.
 
 Sessions: ``evaluation.dev_sessions`` (development set, D3) or, with ``--all``, all 22
@@ -25,8 +25,7 @@ import time
 import pandas as pd
 
 from lase.data.splits import Split, load_split
-from lase.evaluation.scorecard import acceptance_checks, pool_sessions
-from lase.filter.experiment import run_scorecard, scorecard_settings
+from lase.filter.experiment import run_scorecard, summarize_scorecard
 from lase.parameters import load_parameters
 from lase.utils.paths import repo_root
 from lase.utils.provenance import git_state
@@ -86,25 +85,7 @@ def main() -> int:
     rows = [r for r, _ in results]
     pd.DataFrame(rows).to_csv(out / "sessions.csv", index=False, float_format="%.5g")
 
-    s = scorecard_settings(params)
-    acc = params.evaluation.acceptance
-    summary = []
-    for m in modes:
-        ok = [(r, n) for r, n in results if r["mode"] == m and n is not None]
-        row = {"mode": m, **pool_sessions([r for r, _ in ok], [n for _, n in ok], s)}
-        row["failed_sessions"] = sum(1 for r, n in results if r["mode"] == m and n is None)
-        if m == "gps":
-            row.update(
-                acceptance_checks(
-                    row,
-                    acc.nees_pos_mean_max,
-                    acc.nees_pos_cov95_min,
-                    acc.excursion_longest_max_s,
-                    acc.excursion_frac_max,
-                    acc.lockout_good_fixes_max,
-                )
-            )
-        summary.append(row)
+    summary = summarize_scorecard(results, modes, params)
     df = pd.DataFrame(summary)
     df.to_csv(out / "summary.csv", index=False, float_format="%.5g")
     print(f"{len(results)} runs in {(time.time() - t0) / 60:.1f} min -> {out}")

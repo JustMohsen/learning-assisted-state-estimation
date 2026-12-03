@@ -315,6 +315,13 @@ History:
   - **Results:** clean 0.0339 m / 0.0102 m/s / 0.124 deg, unchanged (the filter models the term exactly). Matched-noise scenario: NEES 2.25, wheel NIS 1.005, GPS NIS 1.96, consistent. 176 tests pass.
   - **Latent bug found by the test:** `update_wheel` failed for batch > 1 (`H[:, 0, WS] = v_roll`, a (B,) tensor into a (B, 1) slot) since the 15 November wheel-model work. Every caller uses batch 1, so no results were affected; Phase 4's planned batched runner would have crashed. Fixed (`v_roll[:, None]`; the same value for batch 1). Phase 4 open item O10: test the other updates with batch > 1.
   - **For WP6:** the realistic scenario's wheel noise (0.035 m/s on the mean) was fitted to real wheel-vs-reference residuals, which contain the rocking term, so adding the term explicitly partly double-counts it. Refit there.
+- 2026-12-03: **WP5 driver written** (`scripts/wp5_search.py`; engine `lase.evaluation.search`; `run_scorecards` / `summarize_scorecard` / `run_dr_consistency` in `lase.filter.experiment`; `lase.evaluation.dead_reckoning`, moved out of `scripts/dr_consistency.py`, whose behaviour is unchanged; `scripts/scorecard.py` now records the D1 / D22 checks for every mode).
+  - Stages as D28; screening on the 8 development days, injected-outage mode.
+  - Runs are cached per tag with their override file, so a restart resumes, and the cache refuses a folder whose configuration differs.
+  - A failed candidate run is logged as not adoptable instead of stopping the search.
+  - **Smoke test** (2 days × 12 min, stages priors / s0 / s1 / s2; 6 min): every stage path ran, overrides composed (stage candidates inherit the adopted priors), and the logs were written. The 12-min windows fail cov95 from start transients, so the J values there mean nothing.
+  - **Start priors, smoke evidence** (8 samples per horizon): the position prior dominated the 10 s under-confidence. Normalised errors along / cross at 10 s were 0.23 / 0.39 with 0.5 m and 0.86 / 0.88 with 0.05 m; the score went 0.45 -> 0.31 (0.25 m) -> 0.24 (0.1 m) -> 0.23 (0.05 m), flattening. The grid was widened twice because the smallest value kept winning. The velocity prior hardly matters. What remains is not a prior effect: along-track slightly overconfident at 30-60 s (1.3-1.4) and cross-track under-confident at 60 s (0.54), process-noise questions for s4 / s5, with the full band checked on the finalists.
+  - Tests: 9 new unit tests for the engine; 152 unit and 33 validation tests pass.
 ## Summary
 
 **Phase 3 is complete** (15 November 2026, ~06:30), pending review.
