@@ -147,6 +147,14 @@ evaluation:
     excursion_prob: 0.999            # chi-square probability of the position-NEES excursion bound (2 dof: 13.8) [design]
     gps_gross_fix_m: 20.0            # m; accepted fixes farther than this from the reference antenna are counted (diagnostic only, D22) [design]
     gps_good_fix_m: 9.0              # m; a fix this close to the reference is "good" for lock-out: 99% radius of the Phase 2 GPS error fit, sqrt(1.44^2 + 2.53^2) x sqrt(9.21) [measured]
+    outage_after_s: 30.0             # s after an injected outage still counted as the outage part (re-acquisition and settling) in the WP5 objective [user decision, WP5]
+  objective:                         # WP5 tuning objective (lase.evaluation.objective; plans/PHASE_3_COMPLETION.md WP5). J = (1 - w_out) J_track + w_out J_outage, each part a weighted sum of graph-node position-error statistics relative to a reference run; lower is better [user decision, 3 December 2026]
+    w_median: 0.4                    # weight of the median error [user decision]
+    w_mean: 0.4                      # weight of the mean error (tail-sensitive) [user decision]
+    w_p90: 0.2                       # weight of the 90th-percentile error (steadier than p95 for selection; D2 still checks p95) [user decision]
+    outage_weight: 0.5               # weight of the injected-outage part (outage + outage_after_s) against normal tracking [user decision]
+    min_gain_frac: 0.01              # adopt a change only if the pooled J improves by more than this (day-to-day noise ~1-2%) [user decision]
+    min_days_frac: 0.75              # ... and the per-session J improves on at least this fraction of sessions (6 of 8 dev days) [user decision]
 
 training:                            # method B: learned noise and constants (Phase 4; plans/PHASE_4_TRAINING.md). Anchors = the filter values above (baseline A)
   device: cpu                        # the filter needs float64; Apple MPS has none (D3) [design]

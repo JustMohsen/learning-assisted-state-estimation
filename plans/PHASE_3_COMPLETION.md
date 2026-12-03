@@ -1,6 +1,6 @@
 # Phase 3 Completion Plan: the Best Classical ESKF
 
-*Drafted 29 November 2026, after a review of the rushed 14–15 November work. Extends [PHASE_3_BASELINE.md](./PHASE_3_BASELINE.md) (original plan, items 1–8 done) and replaces its items 9–10 (R8, R9) with the work packages below. Decisions and progress go in the [worklog](./PHASE_3_WORKLOG.md). **Status: agreed (29 November 2026). WP0–WP2 done (WP2: 3 December, D20). WP4 done: course not adopted (D21). WP3: D1a numbers agreed (D22), R1 + R2 at 15 s adopted (D23); the confirmation on 2013-02-23 is next.***
+*Drafted 29 November 2026, after a review of the rushed 14–15 November work. Extends [PHASE_3_BASELINE.md](./PHASE_3_BASELINE.md) (original plan, items 1–8 done) and replaces its items 9–10 (R8, R9) with the work packages below. Decisions and progress go in the [worklog](./PHASE_3_WORKLOG.md). **Status: agreed (29 November 2026). WP0–WP2 done (WP2: 3 December, D20). WP4 done: course not adopted (D21). WP3: D1a numbers agreed (D22), R1 + R2 at 15 s adopted (D23), confirmed on 2013-02-23 (all checks pass); the 22-day exit record with the D22 checks is running. WP5 designed (D24 objective, D25 protocol and knobs); search order next.***
 
 ## 1. Goal
 
@@ -170,6 +170,7 @@ Low NIS together with high NEES is P2's signature of a wrong error structure. Th
    - The 22-day scorecard confirms it: median −1.0% and p95 −16% against the WP1 exit, mean NEES 1.88, no excursion with or without injected outages.
    - The scorecard's time-based lock-out metric counts natural gaps and the settling window, so D22 counts rejected good fixes instead.
    - The D1a numbers are agreed in D22, the adoption (15 s settling) in D23.
+   - **Confirmed on 2013-02-23 (3 December, with the user):** p95 65.3 → 5.6 m, mean NEES 18.7 → 1.57, no excursion, at most 8 good fixes rejected in one run; all D1 and D22 checks pass. The day was used for diagnosis, so this confirms rather than tests blind (D4).
 
 ### WP4. GPS speed and course (investigation; decision D5)
 
@@ -187,9 +188,9 @@ Low NIS together with high NEES is P2's signature of a wrong error structure. Th
 
 ### WP5. Re-tune on full sessions
 
-- After WP1–WP4 fix the structure, tune the remaining scalars by coordinate search on the development set. Tuning objective: accuracy, with consistency within the D1 band as a constraint (D2).
+- After WP1–WP4 fix the structure, tune the remaining scalars by coordinate search on the development set. Tuning objective: accuracy, with consistency within the D1 band as a constraint (D2). **Design agreed 3 December (D24, D25; details below).**
 - **Check stability:** repeat the selection on two halves of the training days. A good optimum is flat and agrees between halves.
-- **Re-confirm the earlier decisions under the new model:** Earth rate on/off, vertical mode, encoder pitch coefficient, GPS rate, gate probabilities.
+- **Re-confirm the earlier decisions under the new model:** Earth rate on/off, vertical mode, encoder pitch coefficient, gate probabilities. The GPS rate stays at 1 Hz (D25).
 - **Carried in from WP1 (worklog):**
   - the start priors (position 0.5 m, velocity 0.3 m/s), behind the short-horizon under-confidence (D12);
   - repeated wheel values: 51% of consecutive readings repeat the previous value (duplicates, or real?);
@@ -199,9 +200,50 @@ Low NIS together with high NEES is P2's signature of a wrong error structure. Th
   - B's single-fix NIS is 1.42, not 2 (shared correlated error): check the gate probability;
   - the C2 diagnosis suggests dead reckoning drifts on minute time scales in GPS mode in a way the model does not contain.
 - **Carried in from WP3 (worklog):**
-  - `gnss.reacq_settle_s` (15–30 s; 15 s adopted in D23, 30 s within 1–2%). The user values robustness during outages over a 1% gain, so outage-mode robustness weighs first;
+  - `gnss.reacq_settle_s`: stays at 15 s, not tuned (D25);
   - re-acquisition of a consistent bias after a gap (2012-03-17): item 3c of WP3, the offset limit scaled by the honest covariance instead of 10 m + 0.1 m/s.
 - **Exit:** configuration frozen; scorecard on all 22 training days.
+
+**WP5 design (agreed 3 December 2026; D24, D25):**
+
+*Objective (D24; `lase.evaluation.objective`, `scripts/tuning_objective.py`, `evaluation.objective` in parameters.yaml).*
+- Each run splits into two parts:
+  - **tracking:** everything outside the injected outages;
+  - **outage:** each injected outage plus the 30 s after it (`evaluation.scorecard.outage_after_s`), i.e. dead reckoning plus re-acquisition.
+- For each part, the graph-node position error is summarised as median, mean and p90, each **relative to a reference run on the same sessions**:
+
+  J_part = 0.4 · median/median_ref + 0.4 · mean/mean_ref + 0.2 · p90/p90_ref
+
+  and J = 0.5 · J_track + 0.5 · J_outage. J = 1 is the reference; lower is better.
+- **Adoption rule:** pooled J better by more than 1% **and** per-day J better on at least 75% of the sessions (6 of 8). Day-to-day noise is ~1–2%, so smaller or one-day gains keep the current value.
+- **Constraints, not traded against J (D2):** the D1 bands (mean NEES ≤ 4, cov95 ≥ 0.85) and the D22 limits on the candidate's run. The no-GPS dead-reckoning band is checked on the finalists. The D2 exit check uses p95; p90 is used for selection because it is steadier.
+
+*Protocol (D25).*
+- **Screening:** the 8 development days (D3), injected-outage mode only. One run holds both parts of J, which halves the cost.
+- **Packing:** several configurations per batch, so all 10 cores stay busy (~4 configurations per hour).
+- **First run:** the reference, i.e. the current configuration with the current scorecard (older runs lack the tracking/outage columns).
+- **Search:** one knob at a time on a log scale. Bracket ×0.5 / ×2 around the current value; step further only in the winning direction; stop when the adoption rule fails. Measured groups move together under one multiplier, so the measured values are not refitted one by one. A second pass revisits the knobs that moved.
+- **Finalists:** both modes on all 22 training days, the split-half stability check (select on one half, check on the other, both ways), and the no-GPS band.
+
+*Knobs (D25):*
+
+| Knob | Current | Test | Runs |
+|---|---|---|---|
+| Earth rate | on | off | 1 |
+| Vertical constraint mode | grade | level (off and body were clearly worse in R7b) | 1 |
+| GPS gate probability | 0.999 | 0.99, 0.9999 | 2 |
+| GPS error σ multiplier (fast / slow / white terms as measured in WP2.1) | 1.0 | bracketing | 2–4 |
+| Start priors (position, velocity) | 0.5 m, 0.3 m/s | short runs (first 10 min of each session), scored on the short-horizon dead-reckoning band (D12) | 2–4 short |
+| Process noise: accelerometer noise, FOG-bias random walk, accelerometer-bias random walk, gyro-bias random walk | 0.05, 1e-6, 1e-4, 1e-5 | ×0.5 / ×2 bracketing | 6–10 |
+| Lateral-constraint σ, wheel σ | 0.2, 0.15 m/s | ×0.5 / ×2 | 4 |
+| Encoder pitch coefficient | 0.24 m | 0.20 (measured range 0.17–0.24) | 1–2 |
+
+- Not tuned: the GPS rate (1 Hz) and the settling time (15 s).
+- **Budget:**
+  - first pass, 17–24 evaluations plus the reference: one overnight batch;
+  - second pass, ~5 evaluations;
+  - finalists on 22 days, ~1.5 h.
+- **Still to detail:** the search order, and which knobs to tune together.
 
 ### WP6. Remaining validation checks (development plan §7)
 
@@ -260,3 +302,5 @@ All bands are parameters in `configs/parameters.yaml` (`evaluation.acceptance`, 
 | D21 | **GPS course update (D5b)** (3 December) | **Agreed:** not adopted; the code stays, off by default. On the development set it is worse on every headline (median +9%, p95 +16%, injected outages ~0.6 m worse), and the heading NEES doubles (1.08 → 2.19) with no gain in heading accuracy, although its innovations look healthy. (`gnss.course_enabled: false`). |
 | D22 | **D1a numbers** (3 December) | **Agreed**, on every training day: (1) confident-wrong excursions (1-Hz position NEES > 13.8): longest ≤ 60 s and ≤ 1% of the session; (2) lock-out: ≤ 30 good fixes (true error ≤ 9 m) rejected in one run without an acceptance, outside the settling window, which is reported separately; (3) accepted fixes > 20 m off: diagnostic only. B fails on 2012-01-15 and 2012-03-25. R1 + R2 passes on all 22 days. |
 | D23 | **WP3 structure** (3 December) | **Agreed:** adopt R1 + R2 at 15 s (the user values robustness during outages over a 1% accuracy gain): `gnss.recovery_enabled: false` (the time-based recovery accepted a bad fix in 6 of 9 cases and never helped) and `gnss.reacq_settle_s: 15`. 22-day scorecard against the WP1 exit: median −1.0%, p95 −16% (D2 holds); NEES mean 1.88, ~2 at every GPS age; no excursion in GPS or outage mode; largest accepted fix 24.6 m (was 66.7 m). 30 s is a near-tie (GPS mode 1–2% better, outage mode p95 worse, twice the lock-out cost), so the value goes into the WP5 search (15–30 s). Then the WP3 exit: the D22 checks in the scorecard and the confirmation on 2013-02-23 with the user (D4). |
+| D24 | **WP5 objective** (3 December) | **Agreed:** tracking and injected-outage errors scored separately (the outage part = each outage + 30 s), each as 0.4 median + 0.4 mean + 0.2 p90 relative to a reference run, combined 50/50. Adopt a change only if the pooled J improves by > 1% and on ≥ 75% of the sessions. D1 and D22 are constraints (D2). |
+| D25 | **WP5 protocol and knobs** (3 December) | **Agreed:** screen on the 8 development days in injected-outage mode only, several configurations per batch; one knob at a time, log-scale bracketing, measured groups under one multiplier. Knobs: Earth rate, vertical mode, GPS gate probability, GPS error σ multiplier (2–4 runs), start priors (short runs, own metric), process noise, lateral-constraint and wheel σ, encoder pitch coefficient. GPS rate stays at 1 Hz, settling time at 15 s. |

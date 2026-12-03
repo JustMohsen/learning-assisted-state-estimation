@@ -117,7 +117,7 @@ def run_session(
     row["wall_s"] = res.wall_time_s
     row["us_per_step"] = 1e6 * res.wall_time_s / max(res.n_imu_steps, 1)
     if with_scorecard:
-        sc_row, nodes = _scorecard(res, ref, streams, cal, t_window, P, run_cfg)
+        sc_row, nodes = _scorecard(res, ref, streams, cal, t_window, P, run_cfg, spans)
         row.update(sc_row)
         return row, nodes
     if return_details:
@@ -141,8 +141,10 @@ def _scorecard(
     t_window: tuple[int, int],
     P: Parameters,
     cfg: FilterConfig,
+    injected_spans: Sequence[tuple[int, int]] = (),
 ) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
-    """Scorecard metrics of one run (graph-node consistency, whiteness, GPS diagnostics)."""
+    """Scorecard metrics of one run (graph-node consistency, whiteness, GPS diagnostics,
+    and the WP5 objective's error statistics in tracking and in injected-outage windows)."""
     s = scorecard_settings(P)
     nodes_s = reference_samples(
         ref,
@@ -157,6 +159,10 @@ def _scorecard(
     nodes = sc.node_consistency(res.estimate, e_nodes, acc_t)
     row: dict[str, Any] = sc.nees_stats(nodes, s, prefix="nodes_")
     row["nodes_nees_pos_excursion_longest_s"] = sc.excursion_longest_s(nodes, s)
+    nodes["in_outage"] = sc.outage_mask(nodes["t_us"], injected_spans, s.outage_after_s).astype(
+        np.float64
+    )
+    row.update(sc.tracking_outage_stats(nodes))
     for name, log in _update_logs(res):
         row.update(sc.innovation_stats(name, log, s, t_window))
     if len(g["t_us"]):
@@ -178,6 +184,7 @@ def scorecard_settings(P: Parameters) -> sc.ScorecardSettings:
         excursion_prob=c.excursion_prob,
         gps_gross_fix_m=c.gps_gross_fix_m,
         gps_good_fix_m=c.gps_good_fix_m,
+        outage_after_s=c.outage_after_s,
     )
 
 

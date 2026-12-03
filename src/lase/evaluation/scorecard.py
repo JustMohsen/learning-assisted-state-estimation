@@ -44,9 +44,42 @@ class ScorecardSettings:
     excursion_prob: float
     gps_gross_fix_m: float
     gps_good_fix_m: float
+    outage_after_s: float = 30.0
 
 
 # --------------------------------------------------------------------------- nodes
+
+
+def outage_mask(t_us: F64, spans: Sequence[tuple[int, int]], after_s: float) -> np.ndarray:
+    """True inside an injected GPS outage or the ``after_s`` that follow it (re-acquisition).
+
+    The rest of a run is normal tracking; the WP5 objective scores the two parts separately.
+    """
+    m = np.zeros(len(t_us), dtype=bool)
+    for a, b in spans:
+        m |= (t_us >= a) & (t_us <= b + after_s * 1e6)
+    return m
+
+
+def error_stats(err_m: F64, prefix: str) -> dict[str, float]:
+    """Median, mean and 90th percentile of a position-error sample (WP5 objective)."""
+    e = err_m[np.isfinite(err_m)]
+    out = {f"{prefix}_n": float(len(e))}
+    if len(e):
+        out[f"{prefix}_median_m"] = float(np.median(e))
+        out[f"{prefix}_mean_m"] = float(np.mean(e))
+        out[f"{prefix}_p90_m"] = float(np.percentile(e, 90))
+    return out
+
+
+def tracking_outage_stats(nodes: dict[str, F64]) -> dict[str, float]:
+    """Position-error statistics at graph nodes in normal tracking (``track_pos_*``) and in
+    the injected-outage windows (``outage_pos_*``; only when the run had injected outages)."""
+    e, m = nodes["pos_err_m"], nodes["in_outage"].astype(bool)
+    out = error_stats(e[~m], "track_pos")
+    if m.any():
+        out.update(error_stats(e[m], "outage_pos"))
+    return out
 
 
 def node_consistency(
@@ -291,10 +324,14 @@ def pool_sessions(
     pe = cat["pos_err_m"][np.isfinite(cat["pos_err_m"])]
     he = cat["heading_err_rad"][np.isfinite(cat["heading_err_rad"])]
     out["nodes_pos_median_m"] = float(np.median(pe))
+    out["nodes_pos_mean_m"] = float(np.mean(pe))
+    out["nodes_pos_p90_m"] = float(np.percentile(pe, 90))
     out["nodes_pos_p95_m"] = float(np.percentile(pe, 95))
     out["nodes_pos_rmse_m"] = float(np.sqrt(np.mean(pe**2)))
     out["nodes_heading_rmse_deg"] = float(np.degrees(np.sqrt(np.mean(he**2))))
     out.update(nees_stats(cat, s, prefix="nodes_"))
+    if "in_outage" in cat:  # WP5 objective: tracking vs injected-outage windows
+        out.update(tracking_outage_stats(cat))
     for name in ("wheel", "gnss", "nhc"):
         n = np.array([r.get(f"{name}_n", 0.0) for r in rows])
         if n.sum() == 0:

@@ -10,6 +10,9 @@ from lase.evaluation.scorecard import (
     lag_autocorrelation,
     lockout_good_fixes,
     nees_stats,
+    outage_mask,
+    pool_sessions,
+    tracking_outage_stats,
     whiten,
 )
 
@@ -127,3 +130,40 @@ def test_acceptance_checks_gps_robustness() -> None:
     r = acceptance_checks({**ok, "gps_lockout_good_fixes_max": 31.0}, 4.0, 0.85, 60.0, 0.01, 30.0)
     assert not r["pass_gps_lockout"]
     assert not acceptance_checks(base, 4.0, 0.85)["pass_gps_lockout"]  # missing = not passed
+
+
+def test_outage_mask_covers_the_outage_and_the_time_after() -> None:
+    t = (np.arange(0, 200, 10) * 1e6).astype(np.float64)  # 0, 10, ..., 190 s
+    m = outage_mask(t, [(50_000_000, 80_000_000)], after_s=30.0)
+    assert t[m].tolist() == [s * 1e6 for s in (50, 60, 70, 80, 90, 100, 110)]
+    assert not outage_mask(t, [], after_s=30.0).any()  # GPS mode: all tracking
+
+
+def _nodes(err: np.ndarray, in_outage: np.ndarray) -> dict[str, np.ndarray]:
+    n = len(err)
+    return {
+        "t_us": np.arange(n, dtype=np.float64) * 1e6,
+        "pos_err_m": err,
+        "heading_err_rad": np.zeros(n),
+        "nees_pos": np.full(n, 2.0),
+        "nees_head": np.ones(n),
+        "gps_age_s": np.zeros(n),
+        "in_outage": in_outage.astype(np.float64),
+    }
+
+
+def test_tracking_outage_stats_split_and_pooling() -> None:
+    err = np.r_[np.full(80, 2.0), np.arange(1.0, 21.0)]  # tracking 2 m, outage 1..20 m
+    flag = np.r_[np.zeros(80, bool), np.ones(20, bool)]
+    out = tracking_outage_stats(_nodes(err, flag))
+    assert out["track_pos_median_m"] == 2.0
+    assert out["track_pos_n"] == 80
+    assert out["outage_pos_median_m"] == pytest.approx(10.5)
+    assert out["outage_pos_mean_m"] == pytest.approx(10.5)
+    assert out["outage_pos_p90_m"] == pytest.approx(np.percentile(np.arange(1.0, 21.0), 90))
+    gps_only = tracking_outage_stats(_nodes(err, np.zeros(100, bool)))
+    assert "outage_pos_median_m" not in gps_only
+    pooled = pool_sessions([{}, {}], [_nodes(err, flag), _nodes(err, flag)], S)
+    assert pooled["track_pos_n"] == 160
+    assert pooled["outage_pos_mean_m"] == pytest.approx(10.5)
+    assert pooled["nodes_pos_mean_m"] == pytest.approx(err.mean())

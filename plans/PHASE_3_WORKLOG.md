@@ -280,6 +280,24 @@ History:
 
   Applied in `configs/parameters.yaml`: `gnss.recovery_enabled: false`, `gnss.reacq_settle_s: 15.0`. The WP2 and WP4 screening overrides and `wp3_r1` now pin the old values (`recovery_enabled: true` / `reacq_settle_s: 0.0`), so their runs reproduce, as was done for `corr_sigma` at D19. Next: the WP3 confirmation on 2013-02-23 (D4).
 - 2026-12-03 (morning): **Pre-existing validation-test failure found** while testing the D23 defaults. `tests/validation/test_filter_sim.py::test_clean_scenario_tracks_truth` gives position RMSE 0.124 m (limit 0.05 m). Identical at 051c165, 479d4c6 (WP0-WP1) and a642d25 (before the Phase 3 completion work), so none of WP0-WP4 caused it. The simulation uses the `FilterConfig()` class defaults, not `parameters.yaml`. CI has no NCLT data, so the data-backed validation tests never ran there. Cause not traced; added to WP6 (simulation re-run). All other tests pass.
+- 2026-12-03: **D22 checks in the scorecard** (commit 01f0fd2): `gps_lockout_good_fixes_max` (most good fixes rejected in one run without an acceptance, outside the settling window; counted in fixes), the worst-session excursion fraction, and `pass_gps_excursions` / `pass_gps_lockout` against `evaluation.acceptance` (60 s, 1%, 30 fixes; excursions at graph nodes, as D1). Also `scripts/scorecard.py --validation DATE` for confirmation runs (D4; recorded in the provenance).
+- 2026-12-03: **WP3 confirmation on 2013-02-23** (with the user, D4; `wp3-exit_2013-02-23` with the defaults, against `wp2-b_2013-02-23` = B at the WP2 exit; GPS and injected outages; 10 min). GPS mode:
+
+  | | B (WP2 exit) | **WP3 (defaults)** |
+  |---|---|---|
+  | median / p95 / RMSE | 4.16 / 65.3 / 19.0 m | **2.99 / 5.57 / 3.35 m** |
+  | NEES mean / median-normalised / cov95 | 18.7 / 1.19 / 0.88 | **1.57 / 1.00 / 0.99** |
+  | NEES by GPS age 10-30 / 30-120 / 120 s+ | 33 / 53 / 100 | 2.2 / 0.9 / 0.4 |
+  | excursion: longest / fraction | 330 s / 8.0% | **none** |
+  | good fixes rejected in one run (D22 <= 30) | 216 | **8** |
+  | accepted fixes > 20 m / largest accepted | 33 / 66.7 m | 0 / 16.7 m |
+  | RPE 60 s | 10.75 m | 1.70 m |
+  | recoveries / re-acquisitions | 2 / 7 | 0 / 10 |
+  | D1 and D22 checks | mean NEES, excursions, lock-out fail | **all pass** |
+
+  With injected outages: median / p95 3.69 / 65.2 -> 2.75 / 5.45 m, NEES 18.4 -> 1.36, no excursion. Injected-outage curve 3.41 / 3.27 / 4.42 / 6.49 / 7.06 -> 3.38 / 3.24 / 3.46 / 5.29 / 3.58 m at 0 / 30 / 60 / 90 / 120 s. The time-based lock-out with outages is 349 s, but at most 8 good fixes are rejected in any run outside the settling window, so it is rejected bad GPS, not lock-out (the metric caveat above). Heading RMSE 1.11 -> 1.14 deg (no change).
+  **The failure behind open problem 1 is gone:** p95 65 m (the original Phase 3 baseline: 66 m) -> 5.6 m, honest throughout (NEES ~2 or below at every GPS age; slightly under-confident long after a fix, a WP5 item with the start priors). Caveat (D4): this day was used for diagnosis, so it confirms the fix rather than testing it blind. 2013-04-05 stays untouched until WP7.
+- 2026-12-03: **WP5 design agreed (D24, D25)** and its objective implemented. The scorecard marks each graph node as tracking or outage window (injected outage + `evaluation.scorecard.outage_after_s` = 30 s) and records median / mean / p90 of the position error for each part, per session and pooled (`track_pos_*`, `outage_pos_*`; plus the overall mean and p90). `lase.evaluation.objective` computes J (0.4 / 0.4 / 0.2, relative to a reference run, tracking and outage 50/50) and the adoption rule (> 1% pooled, >= 75% of sessions). `scripts/tuning_objective.py REF CAND...` prints J, the D1 / D22 constraint checks and a verdict. Weights and rule are in `evaluation.objective`. Tests: 6 new unit tests (known answers; 140 unit tests pass), a real-data smoke test (2012-04-29, 20 min with outages: 89 of 298 nodes in outage windows; J = 1 against itself), and the script end to end on throwaway runs. The search order is still to be detailed.
 ## Summary
 
 **Phase 3 is complete** (15 November 2026, ~06:30), pending review.

@@ -68,6 +68,18 @@ class ScorecardParams(Config):
     excursion_prob: float = 0.999
     gps_gross_fix_m: float = 20.0
     gps_good_fix_m: float = 9.0
+    outage_after_s: float = 30.0
+
+
+class ObjectiveParams(Config):
+    """WP5 tuning objective (plans/PHASE_3_COMPLETION.md WP5; lase.evaluation.objective)."""
+
+    w_median: float = 0.4
+    w_mean: float = 0.4
+    w_p90: float = 0.2
+    outage_weight: float = 0.5
+    min_gain_frac: float = 0.01
+    min_days_frac: float = 0.75
 
 
 class EvaluationParams(Config):
@@ -81,6 +93,7 @@ class EvaluationParams(Config):
     dev_sessions: tuple[dt.date, ...] = ()
     acceptance: AcceptanceParams = AcceptanceParams()
     scorecard: ScorecardParams = ScorecardParams()
+    objective: ObjectiveParams = ObjectiveParams()
 
 
 class TrainingWindowParams(Config):
