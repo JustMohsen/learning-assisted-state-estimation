@@ -14,7 +14,7 @@ from lase.data.session import SensorStreams
 from lase.evaluation.estimate import reference_samples
 from lase.evaluation.metrics import compute_errors, summarize
 from lase.filter.params import FilterConfig, FilterParams
-from lase.filter.runner import initial_condition_from_reference, run_filter
+from lase.filter.runner import initial_condition_from_reference, initial_state, run_filter
 from lase.geometry.constants import earth_rate_ned
 from lase.sim.config import FogErrors, GpsErrors, WheelErrors
 from lase.sim.sensors import simulate_fog, simulate_gps, simulate_imu, simulate_wheels
@@ -90,6 +90,17 @@ def test_clean_circle_tracks_truth(clean_circle, use_fog: bool) -> None:  # type
     assert s["vel_rmse_mps"] < 0.02
     assert res.wheel["accepted"].all()
     assert res.gnss["accepted"].all()
+
+
+def test_initial_fog_bias_starts_at_its_prior_mean(clean_circle) -> None:  # type: ignore[no-untyped-def]
+    streams, ref, cal = clean_circle
+    base = FilterConfig()
+    cfg = base.model_copy(
+        update={"prior": base.prior.model_copy(update={"fog_bias_mean_radps": 7e-5})}
+    )
+    ic = initial_condition_from_reference(ref, T0 + 20_000_000)
+    st, _ = initial_state(ic, streams, FilterParams.build(cal, cfg), cfg)
+    assert float(st.b_fog[0, 0]) == pytest.approx(7e-5)
 
 
 def test_wheel_scale_state_converges() -> None:

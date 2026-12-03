@@ -567,22 +567,3 @@ def test_forced_wheel_update_applies_a_gated_out_reading() -> None:
     assert bool(d.accepted[0])
     assert float(torch.linalg.norm(s.v_w - x0.v_w)) > 0.0
     assert torch.all(torch.linalg.eigvalsh(P2[0]) > 0)
-
-
-def test_initial_fog_bias_starts_at_its_prior_mean() -> None:
-    from lase.data.session import load_inputs, load_reference_for
-    from lase.filter.runner import initial_condition_from_reference, initial_state
-    from lase.parameters import load_parameters
-
-    P = load_parameters()
-    date = P.evaluation.dev_sessions[0]
-    cfg = P.filter.model_copy(
-        update={"prior": P.filter.prior.model_copy(update={"fog_bias_mean_radps": 7e-5})}
-    ).for_date(date)
-    cal = load_calibration()
-    ref = load_reference_for(date, P.data.node_match_tolerance_s)
-    ic = initial_condition_from_reference(ref, int(ref.gt.t_us[ref.gt.valid][0]))
-    st, _ = initial_state(
-        ic, load_inputs(date, cal, P.data.limits), FilterParams.build(cal, cfg), cfg
-    )
-    assert float(st.b_fog[0, 0]) == pytest.approx(7e-5)
