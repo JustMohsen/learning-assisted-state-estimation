@@ -1,6 +1,6 @@
 # Learning-Assisted State Estimation: Development Plan
 
-*How the project will be built and validated. Last updated 15 November 2026.*
+*How the project will be built and validated. Last updated 29 November 2026.*
 
 What the project is and why: [PROJECT_OVERVIEW.md](./PROJECT_OVERVIEW.md) (short) and [PROJECT_SCOPE.md](./PROJECT_SCOPE.md) (full). This document covers **how** it gets built: phases, their parts, what depends on what, and how each part is validated before anything is built on top of it. It is a plan, not a progress tracker; status lives in GitHub issues.
 
@@ -199,7 +199,7 @@ Existing detail to build on: [research/nclt-sensors-and-state.md](./research/ncl
 
 **Goal:** a correct, consistent, fairly tuned error-state Kalman filter using IMU, FOG, wheels and GPS. Everything later depends on this phase.
 
-**Detailed plan:** [plans/PHASE_3_BASELINE.md](./plans/PHASE_3_BASELINE.md). **Status: complete, under review**; [report](./reports/phase3_baseline/README.md). Wheel scale is fixed per session from a date trend and carried as a consider state (user decision, R6). Frozen baseline for the Phase 4 pilot: tag `baseline-a-pilot`.
+**Detailed plan:** [plans/PHASE_3_BASELINE.md](./plans/PHASE_3_BASELINE.md). **Status: reopened for completion (29 November 2026)**: [completion plan](./plans/PHASE_3_COMPLETION.md) (WP0–WP7: consistency, GPS failures, FOG-bias observability, full-session re-tune, final evaluation); [report](./reports/phase3_baseline/README.md). Wheel scale is fixed per session from a date trend and carried as a consider state (user decision, R6). Frozen baseline for the Phase 4 pilot: tag `baseline-a-pilot`.
 
 **Parts:**
 - Propagation: IMU and FOG fusion, midpoint integration, quaternion update, covariance prediction, Q discretisation.

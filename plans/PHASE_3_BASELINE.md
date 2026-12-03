@@ -71,6 +71,8 @@ A correct, consistent, fairly tuned **error-state Kalman filter (ESKF)** using I
 6. Simulation validation: clean (tracks truth), nominal (bias convergence, NEES), slip, gps_degraded.
 7. Real-data validation: oracle residuals (empirical R), NIS, comparison with GPS and odometry baselines, injected outages.
 8. Tuning Q/R on training days; validation-day scores; report.
+*Items 9–10 are superseded by the completion plan [PHASE_3_COMPLETION.md](./PHASE_3_COMPLETION.md) (WP0–WP7, 29 November 2026).*
+
 9. **Open, after the Phase 4 pilot: consistency (overconfidence) fix (R8).** Position NEES ~60 against the ideal 2. First make dead reckoning honest (GPS-free runs from reference starts, `scripts/dr_consistency.py`; tune the consider wheel-scale sigma, wheel sigma, FOG bias random walk, IMU noise until normalised errors stay at their ideal values), then the GPS side on top (white vs correlation-aware noise per fix vs Gauss-Markov error states). Accuracy and consistency should improve together through a correct model structure.
 10. **Open: final evaluation (R9; scope locked).** Both validation days in all modes and all 22 training days as full sessions; final report; Phase 3 acceptance.
 

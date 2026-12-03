@@ -1,0 +1,84 @@
+"""Scorecard diagnostics on synthetic data with known answers."""
+
+import numpy as np
+import pytest
+
+from lase.evaluation.scorecard import (
+    ScorecardSettings,
+    gps_diagnostics,
+    lag_autocorrelation,
+    nees_stats,
+    whiten,
+)
+
+S = ScorecardSettings(
+    gps_age_bins_s=(2.0, 10.0),
+    whiteness_lags_s=(1.0,),
+    whiteness_pair_tolerance=0.5,
+    excursion_prob=0.999,
+    gps_gross_fix_m=20.0,
+    gps_good_fix_m=9.0,
+)
+
+
+def test_whiten_recovers_unit_covariance() -> None:
+    rng = np.random.default_rng(0)
+    A = np.array([[2.0, 0.0], [1.5, 0.5]])
+    cov = A @ A.T
+    r = rng.standard_normal((20000, 2)) @ A.T
+    z = whiten(r, np.broadcast_to(cov, (20000, 2, 2)))
+    assert np.cov(z.T) == pytest.approx(np.eye(2), abs=0.03)
+
+
+def test_lag_autocorrelation_white_and_ar1() -> None:
+    rng = np.random.default_rng(1)
+    n, dt = 20000, 0.1  # 10 Hz
+    t = (np.arange(n) * dt * 1e6).astype(np.int64)
+    white = rng.standard_normal((n, 1))
+    assert abs(lag_autocorrelation(t, white, 1.0, 0.5)) < 0.03
+    rho = 0.95  # per step -> rho^10 at 1 s
+    x = np.zeros(n)
+    for k in range(1, n):
+        x[k] = rho * x[k - 1] + rng.standard_normal()
+    assert lag_autocorrelation(t, x[:, None], 1.0, 0.5) == pytest.approx(rho**10, abs=0.05)
+
+
+def test_lag_autocorrelation_skips_gaps() -> None:
+    t = np.r_[np.arange(100), np.arange(1000, 1100)].astype(np.int64) * 100_000
+    z = np.r_[np.ones(100), -np.ones(100)][:, None] + 0.01 * np.arange(200)[:, None] % 1
+    # pairs across the 90 s gap would need a 90 s lag; at 1 s only within-block pairs exist
+    assert np.isfinite(lag_autocorrelation(t, z, 1.0, 0.5))
+
+
+def test_nees_stats_consistent_samples() -> None:
+    rng = np.random.default_rng(2)
+    n = 50000
+    e = rng.standard_normal((n, 2))
+    nodes = {
+        "t_us": np.arange(n, dtype=float) * 1e6,
+        "nees_pos": (e**2).sum(1),
+        "nees_head": rng.standard_normal(n) ** 2,
+        "gps_age_s": rng.uniform(0, 20, n),
+    }
+    out = nees_stats(nodes, S)
+    assert out["nees_pos_mean"] == pytest.approx(2.0, abs=0.05)
+    assert out["nees_pos_cov95"] == pytest.approx(0.95, abs=0.01)
+    assert out["nees_pos_excursion_frac"] == pytest.approx(0.001, abs=0.001)
+    assert out["nees_head_mean"] == pytest.approx(1.0, abs=0.03)
+    assert out["n_nodes_gpsage_0-2s"] + out["n_nodes_gpsage_2-10s"] + out[
+        "n_nodes_gpsage_10s+"
+    ] == pytest.approx(n)
+
+
+def test_gps_lockout_and_gross_counts() -> None:
+    t = (np.arange(10) * 1e6).astype(np.int64)
+    acc = np.array([1, 1, 0, 0, 0, 0, 1, 1, 0, 0], bool)
+    err = np.array([3, 25, 50, 4, 5, 60, 3, 3, 40, 2], float)
+    out = gps_diagnostics({"t_us": t, "accepted": acc}, err, S)
+    # rejected good fixes at 3 s (until accept at 6 s) and 9 s (until the end)
+    assert out["gps_lockout_longest_s"] == pytest.approx(3.0)
+    assert out["gps_lockout_total_s"] == pytest.approx(3.0)
+    assert out["gps_accepted_gross_n"] == 1  # the 25 m fix
+    assert out["gps_accepted_err_max_m"] == 25.0
+    assert out["gps_rejected_good_frac"] == pytest.approx(3 / 6)
+    assert out["gps_rejected_bad_frac"] == pytest.approx(3 / 4)

@@ -9,6 +9,7 @@ simulator scenarios stay in ``configs/sim/``.
 
 from __future__ import annotations
 
+import datetime as dt
 from pathlib import Path
 from typing import Any, Literal
 
@@ -44,6 +45,28 @@ class OutageParams(Config):
     curve_sample_tolerance_s: float = 3.0
 
 
+class AcceptanceParams(Config):
+    """Phase 3 acceptance bands (plans/PHASE_3_COMPLETION.md, decisions D1-D2)."""
+
+    nees_pos_mean_max: float = 4.0
+    nees_pos_cov95_min: float = 0.85
+    dr_norm_rms_min: float = 0.7
+    dr_norm_rms_max: float = 1.5
+    dr_horizons_s: tuple[float, ...] = (10.0, 30.0, 60.0, 120.0, 300.0, 600.0)
+    accuracy_tolerance_frac: float = 0.05
+
+
+class ScorecardParams(Config):
+    """Phase 3 scorecard diagnostics (lase.evaluation.scorecard; plans/PHASE_3_COMPLETION.md WP0)."""
+
+    gps_age_bins_s: tuple[float, ...] = (2.0, 10.0, 30.0, 120.0)
+    whiteness_lags_s: tuple[float, ...] = (1.0, 10.0, 60.0)
+    whiteness_pair_tolerance: float = 0.5
+    excursion_prob: float = 0.999
+    gps_gross_fix_m: float = 20.0
+    gps_good_fix_m: float = 9.0
+
+
 class EvaluationParams(Config):
     """Scoring."""
 
@@ -52,6 +75,9 @@ class EvaluationParams(Config):
     score_start_after_init_s: float = 10.0
     rpe_deltas_s: tuple[float, ...] = (10.0, 60.0)
     outages: OutageParams = OutageParams()
+    dev_sessions: tuple[dt.date, ...] = ()
+    acceptance: AcceptanceParams = AcceptanceParams()
+    scorecard: ScorecardParams = ScorecardParams()
 
 
 class TrainingWindowParams(Config):

@@ -2,6 +2,8 @@
 
 *15 November 2026. Plan: [PHASE_3_BASELINE.md](../../plans/PHASE_3_BASELINE.md). Execution log and decisions: [PHASE_3_WORKLOG.md](../../plans/PHASE_3_WORKLOG.md). Status: complete, **pending review with the user** (several design choices are proposals; see "Open questions").*
 
+*29 November 2026: Phase 3 reopened for completion ([PHASE_3_COMPLETION.md](../../plans/PHASE_3_COMPLETION.md)); this report is rewritten in WP7. Corrections made now: position NEES is 2-dof (ideal 2, not 3) and is computed here on the dense reference (graph-node NEES: `scripts/scorecard.py`); Earth-rate compensation is **on** (reversed in the Phase 3 review, see 4.4); the error state has 21 coordinates.*
+
 Reproduce:
 
 ```bash
@@ -17,8 +19,8 @@ An error-state Kalman filter in PyTorch (float64, batch-first; `src/lase/filter/
 
 | Part | Design |
 |---|---|
-| State | IMU position, velocity, attitude (quaternion), accelerometer/gyro/FOG biases, wheel speed scale. 17 error coordinates; the wheel scale is fixed by default. |
-| Propagation | Midpoint IMU integration. Body-z rotation is the inverse-variance fusion of FOG and gyro z (FOG ≈ 100%). Exact first-order transition (F = autograd to 1e-8). Optional Earth-rate compensation (off; see 4.4). |
+| State | IMU position, velocity, attitude (quaternion), accelerometer/gyro/FOG biases, wheel speed scale. 21 error coordinates (16 core + wheel scale + 2 GPS error + 2 terrain gradient); the wheel scale is a consider state fixed from a date trend, the GPS error states are off, the gradient states are on (`grade` mode). |
+| Propagation | Midpoint IMU integration. Body-z rotation is the inverse-variance fusion of FOG and gyro z (FOG ≈ 100%). Exact first-order transition (F = autograd to 1e-8). Earth-rate compensation (on since the Phase 3 review; see 4.4). |
 | Updates (gated, Joseph form) | Wheel forward speed (lever arm, scale); GPS horizontal antenna position at 1 Hz; **optional soft non-holonomic constraint** (axle lateral/vertical velocity ≈ 0; on in the tuned config). All applied at their exact acquisition times. |
 | Robustness | 99.9% chi-square gates; GPS recovery (covariance inflation) after 300 s of rejections |
 | Learned interface | `HeadOutputs` (bias drift, wheel residual, wheel/GPS variance multipliers), present with neutral values, so methods B/C reuse this code |
@@ -68,7 +70,7 @@ Training medians: position 3.1 m (median) / 5.7 m (p95), heading 1.36°, velocit
 
 Graph-node scoring; drift = 60 s relative pose error on graph nodes.
 
-| Method (2013-01-10 / 2013-02-23) | Position median | Position p95 | Heading RMSE | Drift over 60 s | Position NEES (ideal 3) |
+| Method (2013-01-10 / 2013-02-23) | Position median | Position p95 | Heading RMSE | Drift over 60 s | Position NEES (2 dof, ideal 2) |
 |---|---|---|---|---|---|
 | **Baseline A, all sensors** | 4.0 / 4.3 m | 6.3 / **65.9 m** | 1.37 / 2.24° | 2.8 / 11.6 m | 46 / 263 |
 | Baseline A, injected outages | 4.4 / 4.3 m | 7.0 / 67.8 m | 1.29 / 2.77° | 2.6 / 12.1 m | 45 / 264 |
@@ -89,14 +91,14 @@ Graph-node scoring; drift = 60 s relative pose error on graph nodes.
 - With all sensors, the baseline beats raw GPS in median on both days and in p95 on 2013-01-10 (6.3 vs 11.3 m), and it provides heading and velocity. On 2013-02-23 the GPS re-acquisition failure (open problem 1) gives a p95 of 66 m.
 - During outages, its error **grows** by about 2 m over 120 s (median 4.0 → 6.1 m), less than NCLT's own odometry from a perfect start (4.4 m). Its absolute error is higher because it starts from a GPS-level error of about 4 m.
 - Without GPS, 2013-02-23 drifts 39° in heading (FOG drift, open problem 2).
-- Position NEES of 46 and 263 (ideal 3): the filter is overconfident (consistency work R8 pending).
+- Position NEES of 46 and 263 (ideal 2): the filter is overconfident (consistency work R8 pending).
 
 ## 4. Findings and problems found (and fixed) on the way
 
 1. **Updates must be exactly time-aligned.** Stale-state wheel updates plus the 0.71 m lever arm caused 50° heading drift on clean data.
 2. **FOG increments must telescope,** and **FOG extrapolation needs a ≥ 20 ms baseline.** Real FOG samples sometimes arrive 0.1 ms apart, which produced one-sample heading spikes of up to 180° and corrupted the biases.
 3. **FOG noise from the datasheet:** looser values let GPS errors drag the heading.
-4. **Earth rotation: implemented but off.** Compensating made heading worse on training and validation days. The residual FOG drift has the opposite sign to an uncompensated Earth rate, so the released data appears already compensated.
+4. **Earth rotation: on (reversed in the review).** At first, compensating made heading worse, and the data appeared already compensated. That test was confounded by a FOG-bias prior 10–20x too tight ([fog_investigation.md](fog_investigation.md)); with the realistic prior, compensation is on (user decision). WP1 of the completion plan re-tests it with standstill updates.
 5. **Lateral velocity is unobservable without the non-holonomic constraint.** That makes the scope-literal baseline drift by hundreds of metres.
 6. **The wheel-scale state is not cleanly identifiable here.** Enabled, it drifted to 1.08–1.14 and doubled errors.
 

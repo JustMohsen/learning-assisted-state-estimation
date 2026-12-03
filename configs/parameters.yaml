@@ -27,7 +27,8 @@ filter:
     att_rad: [0.02, 0.02, 0.02]      # rad initial roll, pitch, yaw
     acc_bias_mps2: 0.1               # m/s^2 initial accelerometer bias
     gyr_bias_radps: 0.01             # rad/s initial gyro bias
-    fog_bias_radps: 1.0e-4           # rad/s initial FOG bias: KVH turn-on offset +-20 deg/h, measured -25..+28 deg/h per session (R5); old 1e-5 tied on score but cannot absorb the offset [datasheet, R7a]
+    fog_bias_mean_radps: 4.12e-5     # rad/s initial FOG-bias estimate = +8.5 deg/h: the filter's effective heading drift without GPS, 87 ten-minute runs on 22 training days (14 non-development days alone: +8.8); raw FOG taken as yaw drifts +14.3 deg/h, Earth rate on (WP1, 1 Dec) [user decision D7, measured]
+    fog_bias_radps: 3.8e-5           # rad/s initial FOG-bias sigma = 7.8 deg/h: spread of the effective drift (8.4 deg/h over 10 min) less the random-walk share (~2.9 deg/h); was 1e-4 (KVH turn-on offset +-20 deg/h), under-confident heading once centred (WP1, 1 Dec) [user decision D7, measured]
     wheel_scale: 0.0044              # wheel-scale sigma: residual std of the date trend; with wheel.scale_consider it is never updated, only carried in the covariance (R6: estimating it online absorbed other errors) [measured]
 
   wheel:                             # forward wheel-speed update
@@ -40,6 +41,7 @@ filter:
     scale_trend_per_year: 0.03268    # scale increase per year (tyre wear/pressure); validation days within 0.4% [measured]
     scale_consider: true             # Schmidt consider state: scale fixed at the trend value, its uncertainty (prior.wheel_scale) kept in the covariance for honest dead reckoning (user decision) [design]
     gate_prob: 0.999                 # chi-square acceptance probability for gating [design]
+    gate_max_reject_s: 0.25          # s; longest run of gate rejections, then readings are accepted until one passes: the classic gate locked out correct wheels for up to 19 s even with GPS; 0.25 / 0.5 s / no gate equal GPS-free (WP1, 1 Dec); 0 = no gate, null = classic gate [user decision D9, value recommended]
     encoder_pitch_coef_m: 0.24       # m; encoders sense wheel rotation relative to the chassis: reported speed += R_w * pitch rate; data 0.17-0.24 m ~ wheel radius; 2x2 test: velocity error -15%, drift -12% [measured, kept]
 
   nonholonomic:                      # soft pseudo-measurement: axle does not slide sideways/vertically
@@ -88,6 +90,8 @@ filter:
 
   use_fog: true                      # fuse the FOG for body-z rotation (false = IMU gyro only)
   earth_rotation: true               # remove the Earth rate sensed by gyro and FOG (~10.1 deg/h on the local vertical); per-session FOG/gyro offsets are left to the bias states (user decision, Phase 3 review) [physics]
+  heading_consider: true             # wheel and lateral/vertical-constraint updates leave world yaw and the FOG bias unchanged (Schmidt consider directions); without it GPS-free heading is 2-3x worse than raw FOG and falsely confident (WP1.2-1.3) [user decision D8]
+  position_consider: true            # wheel and constraint updates leave position unchanged (position = integral of corrected velocity, as in odometry); without it they add ~24 m of false corrections in 10 min GPS-free (WP1.3) [user decision D8]
   output_every: 1                    # emit an estimate every n-th IMU step
 
 data:
@@ -114,6 +118,22 @@ evaluation:
     natural_min_gap_s: 5.0           # s; GPS gaps longer than this count as natural outages
     curve_offsets_s: [0, 5, 10, 20, 30, 45, 60, 90, 120]  # s after outage start where error is sampled
     curve_sample_tolerance_s: 3.0    # s; nearest reference sample must be this close to an offset
+  dev_sessions: [2012-01-08, 2012-02-04, 2012-02-18, 2012-02-19, 2012-04-29, 2012-08-04, 2012-10-28, 2012-11-17]  # Phase 3 development set, full sessions: the 6 tuning-grid days + 2012-02-18 (longest natural outage, 837 s) + 2012-10-28 (autumn); all 22 training days for confirmation (user decision D3) [design]
+  acceptance:                        # Phase 3 acceptance bands (plans/PHASE_3_COMPLETION.md D1-D2; user decisions 2026-11-29)
+    nees_pos_mean_max: 4.0           # max mean horizontal-position NEES (2 dof, ideal 2) at graph nodes, training days with GPS [user decision D1]
+    nees_pos_cov95_min: 0.85         # min fraction of graph nodes inside the 95% position ellipse (ideal 0.95) [user decision D1]
+    dr_norm_rms_min: 0.7             # GPS-free dead reckoning: min RMS of normalised along-track, cross-track and heading errors (ideal 1; below = under-confident) [user decision D1]
+    dr_norm_rms_max: 1.5             # same, max (above = overconfident) [user decision D1]
+    dr_horizons_s: [10.0, 30.0, 60.0, 120.0, 300.0, 600.0]  # s after the reference start where the dead-reckoning band is checked [user decision D1]
+    accuracy_tolerance_frac: 0.05    # a model-structure change may worsen graph-node median or p95 position error by at most this fraction; within it, consistency decides [user decision D2]
+    # GPS robustness criterion (D1a): deferred by the user; the scorecard reports diagnostics only (evaluation.scorecard)
+  scorecard:                         # Phase 3 scorecard diagnostics (lase.evaluation.scorecard; WP0)
+    gps_age_bins_s: [2.0, 10.0, 30.0, 120.0]  # s bin edges of time since the last accepted GPS fix for binned NEES (shows overconfidence growing in outages) [design]
+    whiteness_lags_s: [1.0, 10.0, 60.0]  # s lags of the whitened-innovation autocorrelation (ideal 0; long-lag correlation = error modelled as white) [design]
+    whiteness_pair_tolerance: 0.5    # pairs farther than this x the median update interval from t + lag are dropped (gaps never pair distant samples) [design]
+    excursion_prob: 0.999            # chi-square probability of the position-NEES excursion bound (2 dof: 13.8) [design]
+    gps_gross_fix_m: 20.0            # m; accepted fixes farther than this from the reference antenna are counted (diagnostic only, D1a deferred) [design]
+    gps_good_fix_m: 9.0              # m; a fix this close to the reference is "good" for lock-out: 99% radius of the Phase 2 GPS error fit, sqrt(1.44^2 + 2.53^2) x sqrt(9.21) [measured]
 
 training:                            # method B: learned noise and constants (Phase 4; plans/PHASE_4_TRAINING.md). Anchors = the filter values above (baseline A)
   device: cpu                        # the filter needs float64; Apple MPS has none (D3) [design]

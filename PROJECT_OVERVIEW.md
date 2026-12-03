@@ -1,6 +1,6 @@
 # Learning-Assisted State Estimation: Project Overview
 
-*Big-picture statement of what this project is. Last updated 14 November 2026.*
+*Big-picture statement of what this project is. Last updated 29 November 2026.*
 *For the full scope, see [PROJECT_SCOPE.md](./PROJECT_SCOPE.md).*
 
 ## The problem
@@ -128,5 +128,5 @@ Cameras and vision; LiDAR or RTK GPS as inputs; maps and loop closure; replacing
 
 Scope agreed.
 - Phases 1–2 (data, simulator, evaluation harness) are complete and accepted.
-- Phase 3 (analytical baseline filter) is complete and under review.
-- Phase 4 (differentiable training, method B) is in progress: the training machinery works, and a first pilot B (3 learned noise levels) was worse than A ([pilot report](./reports/phase4_pilot/LEARNINGS.md)). No network yet.
+- Phase 3 (analytical baseline filter) is being completed ([plan](./plans/PHASE_3_COMPLETION.md)): the filter's mathematics is verified, but its noise model is overconfident; this is fixed before any learning.
+- Phases 4–5 have pilots only: the training machinery works; pilot B (3 learned noise levels) was worse than A and pilot C (GRU) in between ([B](./reports/phase4_pilot/LEARNINGS.md), [C](./reports/phase5_pilot/README.md)). They resume after Phase 3.

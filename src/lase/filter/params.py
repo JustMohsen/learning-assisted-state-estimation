@@ -38,6 +38,7 @@ class InitialPrior(Config):
     acc_bias_mps2: float = 0.1
     gyr_bias_radps: float = 0.01
     fog_bias_radps: float = 1e-5  # KVH DSP-3000 bias stability ~1 deg/h = 4.8e-6 rad/s
+    fog_bias_mean_radps: float = 0.0  # initial FOG-bias estimate (prior mean; decision D7)
     wheel_scale: float = 0.0  # 0: fixed at the calibration value; > 0: estimated as a state
 
 
@@ -57,6 +58,10 @@ class WheelUpdateConfig(Config):
     # (prior.wheel_scale) is carried in the covariance (honest dead reckoning; user decision)
     scale_consider: bool = False
     gate_prob: float = 0.999
+    # Rejection-run limit (decision D9): once readings have failed the gate for this long in a
+    # row, they are accepted until one passes again, so a runaway velocity cannot lock the
+    # wheels out. 0 = no gate; None = no limit (classic gate).
+    gate_max_reject_s: float | None = None
     encoder_pitch_coef_m: float = 0.0  # R_w: reported speed includes R_w * body pitch rate
 
 
@@ -146,6 +151,17 @@ class FilterConfig(Config):
     # Remove the Earth rate (~10.1 deg/h on the local vertical at NCLT) sensed by gyro and FOG;
     # the per-session FOG/gyro offsets are left to the bias states (user decision, Phase 3 review).
     earth_rotation: bool = True
+    # Wheel and constraint (lateral/vertical) updates leave yaw and the FOG bias unchanged:
+    # both are treated as Schmidt consider directions for those updates (WP1.3, Phase 3
+    # completion plan). Body-frame velocity measurements carry no absolute heading
+    # information; without this, the lateral constraint's yaw coupling (H = -v) lets them move
+    # heading and the FOG bias with false confidence.
+    heading_consider: bool = False
+    # Wheel and constraint updates leave position unchanged, so position is the integral of
+    # the (corrected) velocity, as in odometry. Their position gain comes only through
+    # cross-covariances (mainly position-yaw), and with correlated wheel/constraint errors it
+    # accumulates tens of metres of false corrections in 10 min without GPS (WP1.3).
+    position_consider: bool = False
     output_every: int = 1  # emit an estimate every n-th propagation step
 
     def for_date(self, date: dt.date) -> FilterConfig:
@@ -193,6 +209,8 @@ class FilterParams:
     gps_gm_var: float = 0.0  # GPS-error stationary variance (0 = state disabled)
     grade_rw_per_sqrt_m: float = 0.0  # terrain-gradient random walk (0 = state disabled)
     consider_mask: Tensor | None = None  # (N_ERR,) 1 = consider state (never updated)
+    heading_consider: bool = False  # wheel/constraint updates do not change yaw or FOG bias
+    position_consider: bool = False  # wheel/constraint updates do not change position
 
     @classmethod
     def build(cls, cal: NcltCalibration, cfg: FilterConfig) -> FilterParams:
@@ -220,6 +238,8 @@ class FilterParams:
             if cfg.nonholonomic.vertical_mode == "grade"
             else 0.0,
             consider_mask=_consider_mask(cfg),
+            heading_consider=cfg.heading_consider,
+            position_consider=cfg.position_consider,
         )
 
 

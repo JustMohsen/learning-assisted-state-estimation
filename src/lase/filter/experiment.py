@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import os
 from collections.abc import Sequence
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import replace
 from typing import Any, Literal
 
@@ -13,7 +13,10 @@ import numpy as np
 
 from lase.data.calibration import load_calibration
 from lase.data.session import load_inputs, load_reference_for
+from lase.evaluation import scorecard as sc
 from lase.evaluation.consistency import nis
+from lase.evaluation.estimate import reference_samples
+from lase.evaluation.metrics import compute_errors
 from lase.evaluation.outages import plan_outages, withhold_gps
 from lase.evaluation.report import evaluate_estimate, natural_outage_spans
 from lase.filter.params import FilterConfig, FilterParams
@@ -31,8 +34,12 @@ def run_session(
     start_offset_min: float = 0.0,
     return_details: bool = False,
     params: Parameters | None = None,
+    with_scorecard: bool = False,
 ) -> Any:
     """Run and evaluate one session.
+
+    With ``with_scorecard`` the row also holds the Phase 3 scorecard metrics
+    (:mod:`lase.evaluation.scorecard`) and the call returns ``(row, node_arrays)`` for pooling.
 
     Modes: ``gps`` (all sensors), ``outages`` (GPS withheld in the seeded injected windows),
     ``nogps`` (no GPS updates at all). Optionally restrict to a segment
@@ -76,10 +83,11 @@ def run_session(
         for a, b in natural_outage_spans(streams, op.natural_min_gap_s)
         if a > earliest and b < t_end
     ]
+    t_window = (ic.t_us + int(ev.score_start_after_init_s * 1e6), t_end)
     rep = evaluate_estimate(
         res.estimate,
         ref,
-        t_window=(ic.t_us + int(ev.score_start_after_init_s * 1e6), t_end),
+        t_window=t_window,
         injected_spans=spans,
         natural_spans=natural if mode != "nogps" else (),
         rpe_deltas_s=ev.rpe_deltas_s,
@@ -108,9 +116,99 @@ def run_session(
     row["minutes"] = (t_end - ic.t_us) / 60e6
     row["wall_s"] = res.wall_time_s
     row["us_per_step"] = 1e6 * res.wall_time_s / max(res.n_imu_steps, 1)
+    if with_scorecard:
+        sc_row, nodes = _scorecard(res, ref, streams, cal, t_window, P)
+        row.update(sc_row)
+        return row, nodes
     if return_details:
         return row, rep, res.estimate, spans, natural
     return row
+
+
+def _scorecard(
+    res: Any,
+    ref: Any,
+    streams: Any,
+    cal: Any,
+    t_window: tuple[int, int],
+    P: Parameters,
+) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+    """Scorecard metrics of one run (graph-node consistency, whiteness, GPS diagnostics)."""
+    s = scorecard_settings(P)
+    nodes_s = reference_samples(
+        ref,
+        "nodes",
+        t_window=t_window,
+        velocity_half_window_s=P.data.velocity_half_window_s,
+        max_speed_mps=P.data.max_reference_speed_mps,
+    )
+    e_nodes = compute_errors(res.estimate, nodes_s, int(P.evaluation.max_staleness_s * 1e6))
+    g = res.gnss
+    acc_t = g["t_us"][g["accepted"]] if len(g["t_us"]) else np.zeros(0, dtype=np.int64)
+    nodes = sc.node_consistency(res.estimate, e_nodes, acc_t)
+    row: dict[str, Any] = sc.nees_stats(nodes, s, prefix="nodes_")
+    row["nodes_nees_pos_excursion_longest_s"] = sc.excursion_longest_s(nodes, s)
+    for name, log in (("wheel", res.wheel), ("gnss", res.gnss), ("nhc", res.nonholonomic)):
+        row.update(sc.innovation_stats(name, log, s, t_window))
+    if len(g["t_us"]):
+        m = (g["t_us"] >= t_window[0]) & (g["t_us"] <= t_window[1])
+        gl = {k: v[m] for k, v in g.items()}
+        err = sc.gps_fix_errors(gl["t_us"], streams, ref, np.asarray(cal.sensors.gps.l_b))
+        row.update(sc.gps_diagnostics(gl, err, s))
+    return row, nodes
+
+
+def scorecard_settings(P: Parameters) -> sc.ScorecardSettings:
+    """Scorecard settings from the parameters file."""
+    c = P.evaluation.scorecard
+    return sc.ScorecardSettings(
+        gps_age_bins_s=c.gps_age_bins_s,
+        whiteness_lags_s=c.whiteness_lags_s,
+        whiteness_pair_tolerance=c.whiteness_pair_tolerance,
+        excursion_prob=c.excursion_prob,
+        gps_gross_fix_m=c.gps_gross_fix_m,
+        gps_good_fix_m=c.gps_good_fix_m,
+    )
+
+
+def _scorecard_worker(args: tuple[Any, ...]) -> Any:
+    import torch
+
+    torch.set_num_threads(1)
+    date, cfg, mode, params = args
+    try:
+        return run_session(date, cfg, mode, params=params, with_scorecard=True)
+    except Exception as exc:  # keep the other sessions; report the failure in the table
+        return {"date": date.isoformat(), "mode": mode, "error": repr(exc)}, None
+
+
+def run_scorecard(
+    dates: Sequence[dt.date],
+    cfg: FilterConfig,
+    modes: Sequence[Mode],
+    params: Parameters,
+    workers: int | None = None,
+) -> list[tuple[dict[str, Any], dict[str, np.ndarray] | None]]:
+    """Full-session scorecard runs in parallel; one ``(row, node_arrays)`` per (date, mode)."""
+    import time
+
+    jobs = [(d, cfg, m, params) for d in dates for m in modes]
+    n = workers or max(1, (os.cpu_count() or 2) - 2)
+    t0 = time.time()
+    with ProcessPoolExecutor(max_workers=n) as ex:
+        futures = {ex.submit(_scorecard_worker, j): i for i, j in enumerate(jobs)}
+        out: list[Any] = [None] * len(jobs)
+        for k, f in enumerate(as_completed(futures), 1):
+            i = futures[f]
+            out[i] = f.result()
+            row = out[i][0]
+            status = f"error {row['error']}" if "error" in row else f"{row.get('wall_s', 0):.0f} s"
+            print(
+                f"[{time.time() - t0:6.0f} s] {k}/{len(jobs)} done: {row['date']} {row['mode']} "
+                f"({status})",
+                flush=True,
+            )
+        return out
 
 
 def run_chain(

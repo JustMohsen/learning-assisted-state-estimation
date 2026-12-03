@@ -15,6 +15,7 @@ Merging this with ``run_filter`` into one implementation is a Phase 4 open item 
 from __future__ import annotations
 
 import itertools
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -29,7 +30,13 @@ from lase.filter.propagation import ImuInterval, propagate
 from lase.filter.runner import LearnedFn, _FogHistory
 from lase.filter.so3 import yaw_of
 from lase.filter.state import P_, NavState
-from lase.filter.updates import gate_threshold, update_gnss, update_nonholonomic, update_wheel
+from lase.filter.updates import (
+    gate_run_limit,
+    gate_threshold,
+    update_gnss,
+    update_nonholonomic,
+    update_wheel,
+)
 
 D = torch.float64
 
@@ -42,6 +49,7 @@ class LoopBook:
     last_gnss_queued: int = -(10**18)
     gnss_rejects: int = 0
     fog_prev: float | None = None
+    wheel_fail_start: int | None = None  # current run of wheel gate failures (D9)
     reacq: list[tuple[int, np.ndarray]] = field(default_factory=list)
 
 
@@ -114,9 +122,7 @@ def run_segment(
     ) -> tuple[NavState, Tensor]:
         if sensor == SensorId.WHEEL:
             lw = learned_fn(t, SensorId.WHEEL)
-            st, Pm, _ = update_wheel(
-                st,
-                Pm,
+            wargs = (
                 torch.tensor([wh.left[row]], dtype=D),
                 torch.tensor([wh.right[row]], dtype=D),
                 omega,
@@ -124,6 +130,13 @@ def run_segment(
                 cfg.wheel,
                 lw,
             )
+            st_w, P_w, wd = update_wheel(st, Pm, *wargs)
+            force, bk.wheel_fail_start = gate_run_limit(
+                t, bool(wd.accepted[0]), bk.wheel_fail_start, cfg.wheel.gate_max_reject_s
+            )
+            if force:  # as in run_filter: the failing run has lasted too long
+                st_w, P_w, _ = update_wheel(st, Pm, *wargs, gate=math.inf)
+            st, Pm = st_w, P_w
             if cfg.nonholonomic.enabled:
                 st, Pm, _ = update_nonholonomic(st, Pm, omega, params, cfg.nonholonomic, lw)
             return st, Pm

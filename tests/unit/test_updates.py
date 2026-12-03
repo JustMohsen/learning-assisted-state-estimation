@@ -309,3 +309,190 @@ def test_consider_state_is_never_updated_but_inflates_uncertainty() -> None:
     assert float(d_c.S[0, 0, 0]) > float(d_no.S[0, 0, 0])
     # Joseph form stays symmetric positive definite
     assert torch.linalg.eigvalsh(P_c[0]).min() > 0
+
+
+@pytest.mark.parametrize("which", ["wheel", "nonholonomic"])
+def test_heading_consider_leaves_yaw_and_fog_bias_unchanged(which: str) -> None:
+    """With heading_consider, velocity updates cannot move world yaw or the FOG bias, and
+    leave their variances as they were; without it, the lateral constraint does move yaw."""
+    from lase.filter.params import NonholonomicConfig
+    from lase.filter.state import BF, TH
+    from lase.filter.updates import axle_velocity_body, update_nonholonomic
+
+    x0 = _state()
+    v_b = torch.tensor([1.2, 0.12, 0.0], dtype=D)  # forward, with a small lateral slip
+    x0 = NavState(
+        x0.p_w,
+        (x0.C_wb[0] @ v_b)[None],
+        x0.q_wb,
+        x0.b_acc,
+        x0.b_gyr,
+        x0.b_fog,
+        x0.wheel_scale,
+        x0.gps_err,
+        x0.grade,
+    )
+    omega = torch.tensor([[0.02, -0.05, 0.3]], dtype=D)
+    g = torch.Generator().manual_seed(7)
+    L = torch.randn(N_ERR, N_ERR, generator=g, dtype=D) * 0.05
+    P0 = (L @ L.T + 1e-4 * torch.eye(N_ERR, dtype=D))[None]  # correlated: yaw couples to all
+    yaw_dir = torch.zeros(N_ERR, dtype=D)
+    yaw_dir[TH] = x0.C_wb[0, 2, :]
+    out = {}
+    for hc in (False, True):
+        cfg = FilterConfig(heading_consider=hc)
+        params = FilterParams.build(load_calibration(), cfg)
+        if which == "wheel":
+            z = wheel_prediction(x0, omega, params) * x0.wheel_scale[:, 0] + 0.1
+            out[hc] = update_wheel(x0, P0, z, z, omega, params, cfg.wheel, HeadOutputs.neutral(1))
+        else:
+            nh = NonholonomicConfig(enabled=True, vertical_mode="level")
+            assert float(axle_velocity_body(x0, omega, params)[0, 1].abs()) > 0.05
+            out[hc] = update_nonholonomic(x0, P0, omega, params, nh)
+    for hc, (s, P, d) in out.items():
+        assert bool(d.accepted[0])
+        dx = boxminus(s, x0)[0]
+        moved_yaw = float(yaw_dir @ dx)
+        moved_bf = float(dx[BF][0])
+        yaw_dir1 = torch.zeros(N_ERR, dtype=D)  # world yaw in the posterior body frame
+        yaw_dir1[TH] = s.C_wb[0, 2, :]
+        var_yaw = float(yaw_dir1 @ P[0] @ yaw_dir1)
+        var_yaw0 = float(yaw_dir @ P0[0] @ yaw_dir)
+        if hc:
+            assert abs(moved_yaw) < 1e-12
+            assert abs(moved_bf) < 1e-15
+            # no heading information gained, up to the O(|dtheta|) attitude reset
+            dth = float(dx[TH].norm())
+            assert abs(var_yaw / var_yaw0 - 1) < dth
+            assert float(P[0, BF, BF]) == pytest.approx(float(P0[0, BF, BF]), rel=1e-12)
+            assert torch.linalg.eigvalsh(P[0]).min() > 0
+        else:
+            assert abs(moved_yaw) > 1e-6 or which == "wheel"
+            assert var_yaw < var_yaw0 * (1 - 1e-6) or which == "wheel"
+    # the other states are still corrected: the velocity moves in both cases
+    assert float((out[True][0].v_w - x0.v_w).abs().sum()) > 1e-6
+
+
+def test_blocked_direction_is_exact_schmidt() -> None:
+    """A blocked unit direction (outside the attitude block, so the reset does not touch it)
+    is not updated and keeps its variance exactly; the gain is the optimal one projected."""
+    x0 = _state()
+    g = torch.Generator().manual_seed(3)
+    L = torch.randn(N_ERR, N_ERR, generator=g, dtype=D) * 0.1
+    P0 = (L @ L.T + 1e-3 * torch.eye(N_ERR, dtype=D))[None]
+    H = torch.randn(1, 2, N_ERR, generator=g, dtype=D)
+    R = torch.eye(2, dtype=D)[None] * 0.5
+    r = torch.tensor([[0.3, -0.2]], dtype=D)
+    a = torch.zeros(N_ERR, dtype=D)
+    a[0:2] = torch.tensor([0.6, 0.8], dtype=D)  # a position combination
+    s, P, _ = kalman_update(x0, P0, r, H, R, gate=1e9, blocked=a[None, None, :])
+    s0, Pf, _ = kalman_update(x0, P0, r, H, R, gate=1e9)
+    dx, dx0 = boxminus(s, x0)[0], boxminus(s0, x0)[0]
+    assert abs(float(a @ dx)) < 1e-14
+    assert float(a @ P[0] @ a) == pytest.approx(float(a @ P0[0] @ a), rel=1e-12)
+    np.testing.assert_allclose(dx.numpy(), (dx0 - a * (a @ dx0)).numpy(), atol=1e-12)
+    # projected gain: trace of the posterior no smaller than the unconstrained optimum
+    assert float(torch.diagonal(P[0]).sum()) >= float(torch.diagonal(Pf[0]).sum())
+    assert torch.linalg.eigvalsh(P[0]).min() > 0
+
+
+@pytest.mark.parametrize("which", ["wheel", "nonholonomic"])
+def test_position_consider_leaves_position_and_its_covariance_unchanged(which: str) -> None:
+    from lase.filter.params import NonholonomicConfig
+    from lase.filter.state import P_
+    from lase.filter.updates import update_nonholonomic
+
+    x0 = _state()
+    v_b = torch.tensor([1.2, 0.12, 0.0], dtype=D)
+    x0 = NavState(
+        x0.p_w,
+        (x0.C_wb[0] @ v_b)[None],
+        x0.q_wb,
+        x0.b_acc,
+        x0.b_gyr,
+        x0.b_fog,
+        x0.wheel_scale,
+        x0.gps_err,
+        x0.grade,
+    )
+    omega = torch.tensor([[0.02, -0.05, 0.3]], dtype=D)
+    g = torch.Generator().manual_seed(11)
+    L = torch.randn(N_ERR, N_ERR, generator=g, dtype=D) * 0.05
+    P0 = (L @ L.T + 1e-4 * torch.eye(N_ERR, dtype=D))[None]
+    cfg = FilterConfig(position_consider=True, heading_consider=True)
+    params = FilterParams.build(load_calibration(), cfg)
+    if which == "wheel":
+        z = wheel_prediction(x0, omega, params) * x0.wheel_scale[:, 0] + 0.1
+        s, P, d = update_wheel(x0, P0, z, z, omega, params, cfg.wheel, HeadOutputs.neutral(1))
+    else:
+        s, P, d = update_nonholonomic(
+            x0, P0, omega, params, NonholonomicConfig(enabled=True, vertical_mode="level")
+        )
+    assert bool(d.accepted[0])
+    assert torch.equal(s.p_w, x0.p_w)  # position untouched
+    np.testing.assert_allclose(P[0, P_, P_].numpy(), P0[0, P_, P_].numpy(), rtol=1e-12)
+    assert float((s.v_w - x0.v_w).abs().sum()) > 1e-6  # velocity still corrected
+    assert torch.linalg.eigvalsh(P[0]).min() > 0
+
+
+def test_gate_run_limit_rejects_for_at_most_the_limit_then_accepts_until_a_pass() -> None:
+    from lase.filter.updates import gate_run_limit
+
+    def run(results: list[tuple[int, bool]], limit: float | None) -> list[bool]:
+        """Final acceptance of each reading (passed or forced)."""
+        start, out = None, []
+        for t, passed in results:
+            force, start = gate_run_limit(t, passed, start, limit)
+            out.append(passed or force)
+        return out
+
+    us = 100_000  # readings every 0.1 s
+    seq = [(0, True), (us, False), (2 * us, False), (3 * us, False), (4 * us, False)]
+    seq += [(5 * us, True), (6 * us, False), (7 * us, True)]
+    # classic gate: every failure rejected
+    assert run(seq, None) == [True, False, False, False, False, True, False, True]
+    # 0 = no gate: every failure accepted
+    assert run(seq, 0.0) == [True] * len(seq)
+    # 0.25 s: the run starts at 0.1 s; failures at 0.1, 0.2, 0.3 s (0, 0.1, 0.2 s into the run)
+    # are rejected, 0.4 s (0.3 s in) is forced; the pass at 0.5 s ends the run, so the next
+    # failure (0.6 s) starts a new run and is rejected again
+    assert run(seq, 0.25) == [True, False, False, False, True, True, False, True]
+
+
+def test_forced_wheel_update_applies_a_gated_out_reading() -> None:
+    import math
+
+    cfg = FilterConfig()
+    params = FilterParams.build(load_calibration(), cfg)
+    x0 = _state()
+    P = torch.eye(N_ERR, dtype=D)[None] * 1e-4
+    omega = torch.zeros(1, 3, dtype=D)
+    meas = params.wheel_scale * wheel_prediction(x0, omega, params) + 3.0  # gross
+    s, P1, d = update_wheel(x0, P, meas, meas, omega, params, cfg.wheel, HeadOutputs.neutral(1))
+    assert not bool(d.accepted[0])
+    assert torch.equal(P1, P)
+    s, P2, d = update_wheel(
+        x0, P, meas, meas, omega, params, cfg.wheel, HeadOutputs.neutral(1), gate=math.inf
+    )
+    assert bool(d.accepted[0])
+    assert float(torch.linalg.norm(s.v_w - x0.v_w)) > 0.0
+    assert torch.all(torch.linalg.eigvalsh(P2[0]) > 0)
+
+
+def test_initial_fog_bias_starts_at_its_prior_mean() -> None:
+    from lase.data.session import load_inputs, load_reference_for
+    from lase.filter.runner import initial_condition_from_reference, initial_state
+    from lase.parameters import load_parameters
+
+    P = load_parameters()
+    date = P.evaluation.dev_sessions[0]
+    cfg = P.filter.model_copy(
+        update={"prior": P.filter.prior.model_copy(update={"fog_bias_mean_radps": 7e-5})}
+    ).for_date(date)
+    cal = load_calibration()
+    ref = load_reference_for(date, P.data.node_match_tolerance_s)
+    ic = initial_condition_from_reference(ref, int(ref.gt.t_us[ref.gt.valid][0]))
+    st, _ = initial_state(
+        ic, load_inputs(date, cal, P.data.limits), FilterParams.build(cal, cfg), cfg
+    )
+    assert float(st.b_fog[0, 0]) == pytest.approx(7e-5)

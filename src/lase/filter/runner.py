@@ -12,6 +12,7 @@ reference point (axle centre) after each IMU sample is processed.
 from __future__ import annotations
 
 import itertools
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -30,7 +31,13 @@ from lase.filter.params import FilterConfig, FilterParams
 from lase.filter.propagation import ImuInterval, PropagationDiagnostics, propagate
 from lase.filter.so3 import matrix_to_quat, skew, yaw_of
 from lase.filter.state import BA, BF, BG, N_ERR, P_, TH, V_, NavState
-from lase.filter.updates import gate_threshold, update_gnss, update_nonholonomic, update_wheel
+from lase.filter.updates import (
+    gate_run_limit,
+    gate_threshold,
+    update_gnss,
+    update_nonholonomic,
+    update_wheel,
+)
 from lase.geometry.euler import euler_zyx_to_matrix
 
 D = torch.float64
@@ -90,6 +97,7 @@ class RunResult:
     wall_time_s: float
     gnss_recoveries: int
     gnss_reacquisitions: int = 0
+    wheel_forced: int = 0  # wheel readings applied by the rejection-run limit (D9)
 
 
 LearnedFn = Callable[[int, SensorId], HeadOutputs]
@@ -98,7 +106,8 @@ LearnedFn = Callable[[int, SensorId], HeadOutputs]
 def initial_state(
     ic: InitialCondition, streams: SensorStreams, params: FilterParams, cfg: FilterConfig
 ) -> tuple[NavState, Tensor]:
-    """Nominal state and covariance at ``ic.t_us``: reference pose, wheel-based velocity, zero biases."""
+    """Nominal state and covariance at ``ic.t_us``: reference pose, wheel-based velocity, zero
+    biases except the FOG bias, which starts at its prior mean (``prior.fog_bias_mean_radps``)."""
     C = euler_zyx_to_matrix(*ic.rpy)
     p_imu = ic.p_body_w + C @ params.l_imu.numpy()
     w = streams.wheels
@@ -111,7 +120,7 @@ def initial_state(
         q_wb=matrix_to_quat(torch.as_tensor(C, dtype=D)[None]),
         b_acc=torch.zeros(1, 3, dtype=D),
         b_gyr=torch.zeros(1, 3, dtype=D),
-        b_fog=torch.zeros(1, 1, dtype=D),
+        b_fog=torch.full((1, 1), cfg.prior.fog_bias_mean_radps, dtype=D),
         wheel_scale=torch.full((1, 1), params.wheel_scale, dtype=D),
         gps_err=torch.zeros(1, 2, dtype=D),
         grade=torch.zeros(1, 2, dtype=D),
@@ -223,6 +232,8 @@ def run_filter(
     recoveries = 0
     reacquisitions = 0
     reacq: list[tuple[int, np.ndarray]] = []  # candidate fixes during GPS re-acquisition
+    wheel_fail_start: int | None = None  # start of the current run of wheel gate failures
+    wheel_forced = 0
     n_steps = 0
     l_imu = params.l_imu
     Cb = params.C_b_imu
@@ -234,10 +245,9 @@ def run_filter(
         st: NavState, Pm: Tensor, t: int, sensor: int, row: int, omega: Tensor
     ) -> tuple[NavState, Tensor]:
         nonlocal last_gnss_accept, gnss_rejects, recoveries, reacquisitions
+        nonlocal wheel_fail_start, wheel_forced
         if sensor == SensorId.WHEEL:
-            st, Pm, ud = update_wheel(
-                st,
-                Pm,
+            wargs = (
                 torch.tensor([wh.left[row]], dtype=D),
                 torch.tensor([wh.right[row]], dtype=D),
                 omega,
@@ -245,6 +255,14 @@ def run_filter(
                 cfg.wheel,
                 learned(t, SensorId.WHEEL),
             )
+            st_w, P_w, ud = update_wheel(st, Pm, *wargs)
+            force, wheel_fail_start = gate_run_limit(
+                t, bool(ud.accepted[0]), wheel_fail_start, cfg.wheel.gate_max_reject_s
+            )
+            if force:  # the failing run has lasted too long: apply this reading anyway
+                st_w, P_w, ud = update_wheel(st, Pm, *wargs, gate=math.inf)
+                wheel_forced += 1
+            st, Pm = st_w, P_w
             if cfg.nonholonomic.enabled:
                 st, Pm, nd = update_nonholonomic(
                     st, Pm, omega, params, cfg.nonholonomic, learned(t, SensorId.WHEEL)
@@ -430,6 +448,7 @@ def run_filter(
         wall_time_s=time.perf_counter() - t_start,
         gnss_recoveries=recoveries,
         gnss_reacquisitions=reacquisitions,
+        wheel_forced=wheel_forced,
     )
 
 

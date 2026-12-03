@@ -9,7 +9,8 @@ session and compares the errors with the claimed covariance as time goes on:
   errors, cross-track shows heading errors.
 A value growing above its ideal with time means dead reckoning is overconfident.
 
-Variants (configs/parameters.yaml plus the change named): see ``variants()``.
+Variants (configs/parameters.yaml plus the change named): see ``variants()``; any other
+name is an experiment override, configs/experiments/<name>.yaml.
 Writes reports/phase3_baseline/dr_consistency_runs.csv and _summary.csv.
 """
 
@@ -24,15 +25,14 @@ import pandas as pd
 
 from lase.data.reference import Reference
 from lase.data.session import load_reference_for
-from lase.data.splits import Split, load_split
 from lase.evaluation.estimate import NavEstimate
 from lase.filter.experiment import run_many
 from lase.filter.params import FilterConfig, load_filter_config
+from lase.parameters import load_parameters
 from lase.utils.paths import repo_root
 
-HORIZONS_S = (10, 30, 60, 120, 300, 600)
 STARTS_MIN = (5.0, 15.0, 25.0, 35.0)
-RUN_MIN = 10.0
+RUN_MARGIN_MIN = 0.5  # runs end a little after the last horizon so it is sampled
 
 
 def variants() -> dict[str, FilterConfig]:
@@ -87,17 +87,22 @@ def normalised_errors(est: NavEstimate, ref: Reference) -> dict[str, np.ndarray]
 
 def main() -> int:
     names = sys.argv[1:] or list(variants())
-    cfgs = {k: v for k, v in variants().items() if k in names}
-    dates = load_split().dates(Split.TRAIN)[::4][:6]  # same sessions as the tuning grids
+    built_in = variants()
+    # other names: experiment overrides, configs/experiments/<name>.yaml
+    cfgs = {k: built_in[k] if k in built_in else load_filter_config(k) for k in names}
+    P = load_parameters()
+    dates = list(P.evaluation.dev_sessions)  # development set (decision D3)
+    horizons = P.evaluation.acceptance.dr_horizons_s
+    run_min = max(horizons) / 60 + RUN_MARGIN_MIN
     jobs: list[tuple[Any, ...]] = []
     tags = []
     for name, cfg in cfgs.items():
         for d in dates:
             for s in STARTS_MIN:
-                jobs.append((d, cfg, "nogps", RUN_MIN, s, True))
+                jobs.append((d, cfg, "nogps", run_min, s, True))
                 tags.append((name, d, s))
     t0 = time.time()
-    results = run_many(jobs, workers=8)
+    results = run_many(jobs, workers=8, params=P)
     refs = {d: load_reference_for(d) for d in dates}
     rows = []
     for (name, d, s), res in zip(tags, results, strict=True):
@@ -108,7 +113,7 @@ def main() -> int:
             continue
         ne = normalised_errors(est, refs[d])
         t = (ne["t_us"] - ne["t_us"][0]) * 1e-6
-        for h in HORIZONS_S:
+        for h in horizons:
             i = int(np.searchsorted(t, h))
             if i >= len(t) or abs(t[i] - h) > 1.0:
                 continue

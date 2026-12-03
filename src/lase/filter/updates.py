@@ -16,7 +16,7 @@ from torch import Tensor
 from lase.filter.learned import HeadOutputs
 from lase.filter.params import FilterParams, GnssUpdateConfig, NonholonomicConfig, WheelUpdateConfig
 from lase.filter.so3 import skew
-from lase.filter.state import GE, GR, N_ERR, P_, TH, V_, WS, NavState
+from lase.filter.state import BF, GE, GR, N_ERR, P_, TH, V_, WS, NavState
 
 
 @dataclass(frozen=True)
@@ -34,6 +34,25 @@ def gate_threshold(prob: float, dof: int) -> float:
     return float(chi2.ppf(prob, dof))
 
 
+def gate_run_limit(
+    t_us: int, passed: bool, fail_start_us: int | None, max_reject_s: float | None
+) -> tuple[bool, int | None]:
+    """Rejection-run limit for a gated update (wheel; decision D9).
+
+    A run of readings that fail the gate may be rejected for at most ``max_reject_s``; after
+    that every failing reading is accepted (forced) until one passes the gate and ends the
+    run. ``0`` means no gate, ``None`` no limit (classic gate).
+
+    Returns ``(force_accept, fail_start_us)``: whether this failing reading must be applied
+    anyway, and the start time of the current failing run (``None`` once a reading passes).
+    """
+    if passed:
+        return False, None
+    start = t_us if fail_start_us is None else fail_start_us
+    force = max_reject_s is not None and (t_us - start) >= max_reject_s * 1e6
+    return force, start
+
+
 def kalman_update(
     state: NavState,
     P: Tensor,
@@ -43,12 +62,18 @@ def kalman_update(
     gate: float,
     apply: Tensor | None = None,
     consider: Tensor | None = None,
+    blocked: Tensor | None = None,
 ) -> tuple[NavState, Tensor, UpdateDiagnostics]:
     """Gated error-state Kalman update.
 
     ``consider`` (N_ERR,) marks Schmidt consider states: their gain rows are zero, so they
     are never updated, while their uncertainty still enters S and the cross-covariances
     (the Joseph form below is exact for any gain).
+
+    ``blocked`` (B, m, N_ERR), orthonormal rows ``A``: consider *directions* that need not be
+    coordinates (e.g. world yaw, a combination of the body attitude errors). The gain is
+    projected so that ``A dx = 0`` (``K <- (I - A^T A) K``); for orthonormal ``A`` this is the
+    minimum-trace gain under that constraint, the Schmidt gain in a rotated basis.
 
     Args:
         r: Innovation ``z - h(x)`` (B, d).
@@ -68,6 +93,8 @@ def kalman_update(
     K = torch.linalg.solve(S, PHt.transpose(-1, -2)).transpose(-1, -2)  # P H^T S^-1
     if consider is not None:
         K = K * (1.0 - consider)[:, None]
+    if blocked is not None:
+        K = K - blocked.transpose(-1, -2) @ (blocked @ K)
     dx = (K @ r[..., None])[..., 0] * ok[:, None]
     eye = torch.eye(N_ERR, dtype=P.dtype)
     IKH = eye - K @ H
@@ -79,6 +106,28 @@ def kalman_update(
     P_post = 0.5 * (P_post + P_post.transpose(-1, -2))
     P_new = torch.where(ok[:, None, None], P_post, P)
     return state.inject(dx), P_new, UpdateDiagnostics(r, S, nis, ok)
+
+
+def velocity_update_blocked_rows(state: NavState, params: FilterParams) -> Tensor | None:
+    """Consider directions for wheel/constraint updates (orthonormal rows, B x m x N_ERR).
+
+    ``heading_consider``: world yaw of the body attitude error (``C[2, :] . dtheta``, the
+    attitude error is in body axes) and the FOG bias. ``position_consider``: the position.
+    ``None`` when neither is enabled.
+    """
+    C = state.C_wb
+    B = C.shape[0]
+    rows = []
+    if params.heading_consider:
+        A = torch.zeros(B, 2, N_ERR, dtype=C.dtype)
+        A[:, 0, TH] = C[:, 2, :]
+        A[:, 1, BF] = 1.0
+        rows.append(A)
+    if params.position_consider:
+        A = torch.zeros(B, 3, N_ERR, dtype=C.dtype)
+        A[:, :, P_] = torch.eye(3, dtype=C.dtype)
+        rows.append(A)
+    return torch.cat(rows, dim=1) if rows else None
 
 
 def axle_velocity_world(state: NavState, omega_b: Tensor, params: FilterParams) -> Tensor:
@@ -165,11 +214,14 @@ def update_wheel(
     cfg: WheelUpdateConfig,
     learned: HeadOutputs,
     apply: Tensor | None = None,
+    gate: float | None = None,
 ) -> tuple[NavState, Tensor, UpdateDiagnostics]:
     """Scalar forward-speed update (mean of left/right wheel speeds).
 
     ``omega_b`` (latest corrected body rate) is treated as an exogenous input; its shared
-    gyro noise with propagation is a disclosed approximation.
+    gyro noise with propagation is a disclosed approximation. ``gate`` overrides the
+    chi-square threshold from ``cfg.gate_prob`` (``math.inf``: forced, see
+    :func:`gate_run_limit`).
     """
     s = state.wheel_scale[:, 0]
     z = 0.5 * (left + right)
@@ -189,9 +241,10 @@ def update_wheel(
         (z - h)[:, None],
         H,
         R,
-        gate_threshold(cfg.gate_prob, 1),
+        gate_threshold(cfg.gate_prob, 1) if gate is None else gate,
         apply,
         params.consider_mask,
+        velocity_update_blocked_rows(state, params),
     )
 
 
@@ -255,7 +308,14 @@ def update_nonholonomic(
     if learned is not None:
         R[:, 0, 0] = R[:, 0, 0].clone() * learned.nhc_var_mult[:, 0]  # clone: keep autograd-safe
     return kalman_update(
-        state, P, -h, H, R, gate_threshold(cfg.gate_prob, d), consider=params.consider_mask
+        state,
+        P,
+        -h,
+        H,
+        R,
+        gate_threshold(cfg.gate_prob, d),
+        consider=params.consider_mask,
+        blocked=velocity_update_blocked_rows(state, params),
     )
 
 
