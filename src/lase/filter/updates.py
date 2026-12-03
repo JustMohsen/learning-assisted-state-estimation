@@ -389,3 +389,87 @@ def update_gnss(
         params.consider_mask,
         R_gate=R_gate,
     )
+
+
+def _gnss_course_terms(
+    state: NavState, omega_b: Tensor, params: FilterParams
+) -> tuple[Tensor, Tensor]:
+    """Antenna velocity (B, 3) and the lever-arm rate omega x d (B, 3), body axes for the latter."""
+    d = (params.l_gps - params.l_imu).expand_as(omega_b)
+    w = torch.linalg.cross(omega_b, d)
+    v_ant = state.v_w + (state.C_wb @ w[..., None])[..., 0]
+    return v_ant, w
+
+
+def gnss_course_prediction(
+    state: NavState, omega_b: Tensor, params: FilterParams, heading_change: Tensor | None = None
+) -> Tensor:
+    """Predicted GPS course (B,), rad clockwise from north: direction of the antenna velocity.
+
+    A course reported ``latency`` late describes the velocity at t - latency. The vehicle does
+    not slip, so that course is today's minus the heading change over the delay,
+    ``heading_change`` = yaw(t) - yaw(t - latency) (B,), a known input from the filter's own
+    heading history (FOG-integrated, so its error is negligible). The first-order
+    ``latency * yaw rate`` does not work here: the Segway's body yaw oscillates faster than
+    its course (WP4 check on the reference: robust sd 11 vs 6 deg). ``omega_b`` is the
+    bias-corrected body rate, also an input.
+    """
+    v_ant, _ = _gnss_course_terms(state, omega_b, params)
+    out: Tensor = torch.atan2(v_ant[:, 1], v_ant[:, 0])
+    if heading_change is not None:
+        out = out - heading_change
+    return out
+
+
+def gnss_course_jacobian(state: NavState, omega_b: Tensor, params: FilterParams) -> Tensor:
+    """Jacobian (B, 1, N_ERR) of :func:`gnss_course_prediction` w.r.t. the error state."""
+    v_ant, w = _gnss_course_terms(state, omega_b, params)
+    C = state.C_wb
+    B, dtype = C.shape[0], C.dtype
+    u = v_ant[:, :2]
+    datan = torch.stack([-u[:, 1], u[:, 0]], dim=-1) / (u * u).sum(-1, keepdim=True).clamp_min(
+        1e-6
+    )  # d atan2(uE, uN) / d(uN, uE)
+    H = torch.zeros(B, 1, N_ERR, dtype=dtype)
+    H[:, 0, V_] = torch.cat([datan, torch.zeros(B, 1, dtype=dtype)], dim=-1)
+    # attitude error in body axes: C -> C (I + [dtheta x]), so C a -> C a - C [a x] dtheta
+    H[:, 0, TH] = (datan[:, None, :] @ -(C @ skew(w))[:, :2, :])[:, 0, :]
+    return H
+
+
+def update_gnss_course(
+    state: NavState,
+    P: Tensor,
+    course_rad: Tensor,
+    omega_b: Tensor,
+    params: FilterParams,
+    cfg: GnssUpdateConfig,
+    dt_since_accept_s: float,
+    heading_change: Tensor | None = None,
+    apply: Tensor | None = None,
+) -> tuple[NavState, Tensor, UpdateDiagnostics]:
+    """GPS course (track) as a heading update (1-dof; WP4 candidate).
+
+    The course error is AR(1) (``course_tau_s``), so R is the correlation-aware variance for
+    a reading ``dt_since_accept_s`` after the last accepted one (inf before the first), and
+    the gate and NIS use the single-reading variance, as for B (D14). Unlike the wheel and
+    constraint updates, world yaw is not blocked: observing it is the point.
+    ``heading_change``: yaw(t) - yaw(t - latency), see :func:`gnss_course_prediction`.
+    """
+    H = gnss_course_jacobian(state, omega_b, params)
+    r = course_rad - gnss_course_prediction(state, omega_b, params, heading_change)
+    r = torch.remainder(r + torch.pi, 2 * torch.pi) - torch.pi  # wrap to [-pi, pi)
+    dtype = P.dtype
+    R = torch.full((P.shape[0], 1, 1), cfg.course_var(dt_since_accept_s), dtype=dtype)
+    R_gate = torch.full((P.shape[0], 1, 1), cfg.course_single_var, dtype=dtype)
+    return kalman_update(
+        state,
+        P,
+        r[:, None],
+        H,
+        R,
+        gate_threshold(cfg.course_gate_prob, 1),
+        apply,
+        params.consider_mask,
+        R_gate=R_gate,
+    )

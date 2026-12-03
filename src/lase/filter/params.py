@@ -93,6 +93,7 @@ class GnssUpdateConfig(Config):
     sigma_m: float = 3.0
     gate_prob: float = 0.999
     skip_held: bool = True
+    recovery_enabled: bool = True  # time-based recovery (False: WP3 candidate R1, the gate decides)
     recovery_after_s: float = 90.0  # inflate position covariance after this long of rejections (> most gross GPS episodes)
     recovery_pos_sigma_m: float = 30.0
     recovery_min_rejections: int = 5  # consecutive rejections required before recovery
@@ -103,6 +104,7 @@ class GnssUpdateConfig(Config):
     reacq_consistency_m: float = 5.0  # max deviation of each innovation from their mean
     reacq_max_offset_m: float = 10.0  # allowed mean innovation at a zero-length gap
     reacq_offset_growth_mps: float = 0.1  # plus this per second of gap (dead-reckoning drift)
+    reacq_settle_s: float = 0.0  # ignore fixes this long after a GPS gap > reacq_trigger_s (R2)
     min_interval_s: float = 0.0  # skip fixes closer than this to the previous GPS update
     latency_s: float = 0.0  # GPS reporting delay: a fix describes the antenna at t - latency
     error_state: bool = False  # model time-correlated GPS error as Gauss-Markov states (C)
@@ -112,6 +114,11 @@ class GnssUpdateConfig(Config):
     error_gm_slow_sigma_m: float = 0.0  # slow GM stationary sigma (0 = no slow process)
     error_gm_slow_tau_s: float = 950.0  # slow GM correlation time
     error_white_sigma_m: float = 1.44  # white part, used instead of sigma_m by B and C
+    course_enabled: bool = False  # GPS course (track field) as a heading update (WP4 candidate)
+    course_sigma_deg: float = 7.0  # single-fix course sigma above course_min_speed_mps
+    course_tau_s: float = 3.5  # AR(1) correlation time of the course error
+    course_min_speed_mps: float = 1.0  # course used only above this reported speed
+    course_gate_prob: float = 0.999  # chi-square gate on the single-fix course covariance
 
     @model_validator(mode="after")
     def _one_gps_model(self) -> GnssUpdateConfig:
@@ -138,9 +145,26 @@ class GnssUpdateConfig(Config):
             (self.error_gm_sigma_m, self.error_gm_tau_s),
             (self.error_gm_slow_sigma_m, self.error_gm_slow_tau_s),
         ):
-            rho = math.exp(-dt_s / tau) if math.isfinite(dt_s) else 0.0
-            out += s**2 * (1 + rho) / max(1 - rho, 1e-12)
+            out += ar1_equivalent_var(s**2, tau, dt_s)
         return out
+
+    @property
+    def course_single_var(self) -> float:
+        """Marginal variance (rad^2) of one course reading's error."""
+        return math.radians(self.course_sigma_deg) ** 2
+
+    def course_var(self, dt_s: float) -> float:
+        """R (rad^2) of a course reading dt_s after the last accepted one (as B, one AR(1))."""
+        return ar1_equivalent_var(self.course_single_var, self.course_tau_s, dt_s)
+
+
+def ar1_equivalent_var(var: float, tau_s: float, dt_s: float) -> float:
+    """White variance carrying the information of one AR(1) sample taken dt_s after the last.
+
+    var (1+rho)/(1-rho), rho = exp(-dt/tau); dt = inf gives var.
+    """
+    rho = math.exp(-dt_s / tau_s) if math.isfinite(dt_s) else 0.0
+    return var * (1 + rho) / max(1 - rho, 1e-12)
 
 
 class WheelScaleChainConfig(Config):

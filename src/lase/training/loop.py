@@ -50,6 +50,9 @@ class LoopBook:
     gnss_rejects: int = 0
     fog_prev: float | None = None
     wheel_fail_start: int | None = None  # current run of wheel gate failures (D9)
+    last_fix_used: int | None = None  # last accepted GPS fix: B's correlation clock (D19)
+    last_fix_seen: int | None = None  # last GPS fix processed (any outcome): GPS gaps
+    settle_until: int = -(10**18)  # no re-acquisition from fixes before this time (R2)
     reacq: list[tuple[int, np.ndarray]] = field(default_factory=list)
 
 
@@ -97,6 +100,8 @@ def run_segment(
     Outputs are collected at every IMU step at or after ``t_out_us`` (None: none).
     Snapshots are saved every ``snapshot_every_s`` seconds (None: none).
     """
+    if cfg.gnss.course_enabled:
+        raise NotImplementedError("gnss.course_enabled (WP4 candidate) is not in the training loop")
     state, P = start.state, start.P
     bk = LoopBook(**{**start.book.__dict__, "reacq": list(start.book.reacq)})
     idx = build_event_index(streams).window(start.t_us, t_end_us)
@@ -143,9 +148,15 @@ def run_segment(
         z = torch.as_tensor(streams.gnss_ned[row, :2], dtype=D)[None]
         lg = learned_fn(t, SensorId.GNSS)
         gap_us = t - bk.last_gnss_accept
+        dt_acc = math.inf if bk.last_fix_used is None else (t - bk.last_fix_used) * 1e-6
+        if bk.last_fix_seen is not None and t - bk.last_fix_seen > g.reacq_trigger_s * 1e6:
+            bk.settle_until = t + round(g.reacq_settle_s * 1e6)
+        bk.last_fix_seen = t
         if g.reacq_enabled and gap_us > g.reacq_trigger_s * 1e6:
-            _, _, ud = update_gnss(st, Pm, z, params, g, lg, apply=torch.tensor([False]))
-            if float(ud.nis[0]) <= gate2:
+            _, _, ud = update_gnss(
+                st, Pm, z, params, g, lg, apply=torch.tensor([False]), dt_since_accept_s=dt_acc
+            )
+            if t >= bk.settle_until and float(ud.nis[0]) <= gate2:
                 bk.reacq.append((t, ud.innovation[0].detach().numpy()))
             else:
                 bk.reacq.clear()
@@ -158,23 +169,27 @@ def run_segment(
                     spread <= g.reacq_consistency_m
                     and float(np.linalg.norm(inn.mean(0))) <= allowed
                 ):
-                    st, Pm, ud = update_gnss(st, Pm, z, params, g, lg)
+                    st, Pm, ud = update_gnss(st, Pm, z, params, g, lg, dt_since_accept_s=dt_acc)
                     bk.reacq.clear()
         else:
-            st, Pm, ud = update_gnss(st, Pm, z, params, g, lg)
+            st, Pm, ud = update_gnss(st, Pm, z, params, g, lg, dt_since_accept_s=dt_acc)
         if bool(ud.accepted[0]):
-            bk.last_gnss_accept, bk.gnss_rejects = t, 0
+            bk.last_gnss_accept, bk.gnss_rejects, bk.last_fix_used = t, 0, t
         else:
             bk.gnss_rejects += 1
-            if (t - bk.last_gnss_accept) > g.recovery_after_s * 1e6 and (
-                bk.gnss_rejects >= g.recovery_min_rejections
+            if (
+                g.recovery_enabled
+                and (t - bk.last_gnss_accept) > g.recovery_after_s * 1e6
+                and bk.gnss_rejects >= g.recovery_min_rejections
             ):
                 Pm = Pm.clone()
                 Pm[:, P_, :] = 0.0
                 Pm[:, :, P_] = 0.0
                 Pm[:, P_, P_] = torch.eye(3, dtype=D) * g.recovery_pos_sigma_m**2
-                st, Pm, ud = update_gnss(st, Pm, z, params, g, lg)
+                st, Pm, ud = update_gnss(st, Pm, z, params, g, lg, dt_since_accept_s=dt_acc)
                 bk.last_gnss_accept, bk.gnss_rejects = t, 0
+                if bool(ud.accepted[0]):
+                    bk.last_fix_used = t
         return st, Pm
 
     for t, s, row, valid in zip(idx.t_us, idx.sensor, idx.row, idx.valid, strict=True):

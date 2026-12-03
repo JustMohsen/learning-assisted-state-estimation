@@ -3,3 +3,6 @@ filter:
   name: eskf-wp2-a10  # report label
   gnss:
     sigma_m: 10.0     # white per-axis sigma at 1 Hz (default 5 m)
+    corr_sigma: false             # not the default B (D19): reproduces the WP2 screening run
+    recovery_enabled: true        # not the default since D23: reproduces the screening run
+    reacq_settle_s: 0.0           # not the default since D23: reproduces the screening run

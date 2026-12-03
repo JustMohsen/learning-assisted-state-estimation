@@ -55,19 +55,25 @@ filter:
 
   gnss:                              # horizontal GPS position update
     enabled: true                    # use GPS
-    sigma_m: 5.0                     # m per-axis noise, inflated for time-correlated error [tuned]
+    sigma_m: 5.0                     # m per-axis white noise, used only when corr_sigma and error_state are both off (WP2 candidate A; the WP1 exit) [tuned]
     gate_prob: 0.999                 # chi-square acceptance probability [design]
     skip_held: true                  # ignore repeated (held) fixes: no new information [design]
     min_interval_s: 1.0              # s minimum spacing between GPS updates (1 Hz) [tuned]
     latency_s: 1.15                  # s GPS reporting delay: a fix describes the antenna at t - 1.15 s; modelled as p_ant - latency * v [measured, WP2.1; user decision D16]
     error_state: false               # GPS error as Gauss-Markov states, fast + slow per axis (WP2 candidate C) [design]
-    corr_sigma: false                # correlation-aware white sigma per fix from the time since the last accepted fix, gated on the single-fix covariance (WP2 candidate B; D14) [design]
+    corr_sigma: true                 # correlation-aware white sigma per fix from the time since the last accepted fix, gated on the single-fix covariance (WP2 candidate B; D14) [user decision D19, WP2 screening]
     error_gm_sigma_m: 2.55           # m fast GM stationary sigma per axis [measured, WP2.1, delay undone]
     error_gm_tau_s: 23.0             # s fast GM correlation time [measured, WP2.1]
     error_gm_slow_sigma_m: 1.39      # m slow GM sigma per axis, incl. per-session offsets (~1 m day to day) [measured, WP2.1]
     error_gm_slow_tau_s: 950.0       # s slow GM correlation time (~16 min; 320 s with session means removed) [measured, WP2.1]
     error_white_sigma_m: 0.3         # m white part per axis, used instead of sigma_m by B and C (fit ~0.1; bounded by the 0.32 m 1-s Allan deviation) [measured, WP2.1]
-    recovery_after_s: 300.0          # s of continuous rejection before re-acquisition; 90 s accepted gross episodes [tuned]
+    course_enabled: false            # GPS course (track field) as a heading update, applied with each accepted fix above course_min_speed_mps (WP4 candidate) [design]
+    course_sigma_deg: 7.0            # deg single-reading course sigma above 1 m/s (robust 6.9; 11% beyond 20 deg, left to the gate) [measured, WP4]
+    course_tau_s: 3.5                # s AR(1) correlation time of the course error (autocorrelation 0.75 / 0.26 / 0.08 at 1 / 5 / 10 s) [measured, WP4]
+    course_min_speed_mps: 1.0        # m/s; below, the course is meaningless (robust sigma 11 deg at 1.0-1.2, 27 at 0.5-0.8, 48 at 0.2-0.5 m/s) [measured, WP4]
+    course_gate_prob: 0.999          # chi-square gate on the single-reading course covariance (D14 logic) [design]
+    recovery_enabled: false          # time-based recovery off: the honest gate decides (WP3 R1; the recovery accepted a bad fix in 6 of 9 cases on the training days, never helped) [user decision D23]
+    recovery_after_s: 300.0          # s of continuous rejection before the recovery (only with recovery_enabled); 90 s accepted gross episodes [tuned]
     recovery_min_rejections: 5       # consecutive rejected fixes also required before re-acquisition [design]
     recovery_pos_sigma_m: 30.0       # m position sigma set at re-acquisition [design]
     reacq_enabled: true              # after a GPS gap, accept GPS only once several consistent, plausible fixes agree (user decision) [design]
@@ -77,6 +83,7 @@ filter:
     reacq_consistency_m: 5.0         # m; max deviation of each candidate innovation from their mean [design; tune R7]
     reacq_max_offset_m: 10.0         # m; allowed mean innovation right after a gap [design]
     reacq_offset_growth_mps: 0.1     # m/s; allowed mean innovation grows with gap length; observed drift ~0.04 m/s median (5 m per 2 min), p90 ~0.1 [measured; tune R7]
+    reacq_settle_s: 15.0             # s after a GPS gap (> reacq_trigger_s) whose fixes are not used for re-acquisition; WP3 R2 (fixes > 20 m off: 50 / 23 / 16 / 15 / 12% at 0-5 / 5-10 / 10-15 / 15-20 / 20-30 s after an outage, 4% overall; 30 s within 1-2%, retuned in WP5) [user decision D23]
 
   wheel_scale_chain:                 # wheel scale carried across sessions by date (user decision, Phase 1/3 review; R6)
     enabled: false                   # true: estimate wheel scale as a slow state initialised from the previous session

@@ -1,0 +1,7 @@
+# WP3 candidates R1 + R2: no time-based recovery, and fixes in the first 30 s after a GPS gap
+# (> reacq_trigger_s) are not used for re-acquisition (receiver settling after an outage).
+filter:
+  name: eskf-wp3-r1r2-30  # report label
+  gnss:
+    recovery_enabled: false
+    reacq_settle_s: 30.0

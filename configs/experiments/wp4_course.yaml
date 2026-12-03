@@ -1,0 +1,9 @@
+# WP4 candidate: GPS course (track field) as a heading update on top of B (D19).
+# Course of each accepted fix above 1 m/s; delay via the filter's own heading change over
+# gnss.latency_s; AR(1)-equivalent R (tau 3.5 s), gate on the single-reading sigma 7 deg.
+filter:
+  name: eskf-wp4-course  # report label
+  gnss:
+    course_enabled: true
+    recovery_enabled: true        # not the default since D23: reproduces the screening run
+    reacq_settle_s: 0.0           # not the default since D23: reproduces the screening run

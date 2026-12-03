@@ -1,6 +1,6 @@
 # Phase 3 Completion Plan: the Best Classical ESKF
 
-*Drafted 29 November 2026, after a review of the rushed 14–15 November work. Extends [PHASE_3_BASELINE.md](./PHASE_3_BASELINE.md) (original plan, items 1–8 done) and replaces its items 9–10 (R8, R9) with the work packages below. Decisions and progress go in the [worklog](./PHASE_3_WORKLOG.md). **Status: agreed (29 November 2026); D1a open. WP0–WP1 done (2 December); WP2 in progress (D13–D18 agreed; step 1 and screening done; D19 proposed).***
+*Drafted 29 November 2026, after a review of the rushed 14–15 November work. Extends [PHASE_3_BASELINE.md](./PHASE_3_BASELINE.md) (original plan, items 1–8 done) and replaces its items 9–10 (R8, R9) with the work packages below. Decisions and progress go in the [worklog](./PHASE_3_WORKLOG.md). **Status: agreed (29 November 2026). WP0–WP2 done (WP2: 3 December, D20). WP4 done: course not adopted (D21). WP3: D1a numbers agreed (D22), R1 + R2 at 15 s adopted (D23); the confirmation on 2013-02-23 is next.***
 
 ## 1. Goal
 
@@ -132,7 +132,14 @@ Low NIS together with high NEES is P2's signature of a wrong error structure. Th
      - **C2** (fast + slow states) reproduces R7a's failure: the slow state absorbs dead-reckoning drift (estimate 5.7 m against its own σ of 1.3 m), and the median doubles. Out.
      - **A** (white σ 5–20 m) buys consistency with robustness: at 20 m NEES 6.0 and cov95 0.68 (still short), with the gate opened by the same R (NIS 0.14, 8× the accepted gross fixes). It keeps a better median than B (2.62 vs 2.93 m), so B's weighting leaves some accuracy to recover in WP5.
      - **A2** is consistent but 2.5× less accurate.
-     - Proposed decision: D19 (adopt B).
+     - **D19 agreed: B adopted** (default since 2 December). Training loop carries B's clock.
+   - **Confirmation on all 22 training days (3 December; worklog):** B meets the exit. Against the WP1 exit on the same days:
+     - cov95 0.20 → 0.95; √(median NEES / 1.39) 3.90 → 0.96; mean NEES 36 → 2.45 (already ≤ 4);
+     - heading NEES 17 → 1.31;
+     - median 2.81 → 2.87 m (+2.4%), p95 7.40 → 6.56 m (−11%); GPS NIS 1.50.
+     - One day, 2012-01-15 (an accepted fix 67 m off, then a 298 s confident-wrong excursion and a 287 s lock-out), drives the whole NEES tail. Without it the NEES is ≈ 2 at every GPS age.
+     - Handed to WP3: that event, a new 170 s lock-out on 2012-12-01, and cov95 0.70 on 2012-03-25.
+     - Injected outages (development days): B starts each outage ~0.45 m further off but drifts half as much, equal at 120 s.
 4. **Expected outcome** (a prediction to test):
    - the claimed position σ rises to about 1.5–2.5 m per axis, and accuracy stays roughly unchanged, since the estimate already follows GPS;
    - C may gain a little where dead reckoning bridges multipath;
@@ -154,6 +161,15 @@ Low NIS together with high NEES is P2's signature of a wrong error structure. Th
    - the robust update from WP2;
    - re-acquisition thresholds rescaled now that the covariance is honest (gates only mean something when P is right).
 4. **Exit:** the GPS robustness criterion (D1a) is met on training days, then confirmed on 2013-02-23.
+5. **Results (3 December; worklog):**
+   - The catalogue found four event types: (a) the time-based recovery accepting a bad fix, (b) bad fixes in the first 20–30 s after an outage, (c) slow multipath drag in normal tracking, (d) bad-fix episodes correctly rejected (which the scorecard's lock-out metric miscounts).
+   - Type (a) is the dominant failure. Of 9 recoveries, 6 were harmful, 2 only undid an earlier one, 1 was neutral and none helped. It is also the mechanism on 2013-02-23 (diagnosis only).
+   - Candidates (WP3 labels, not the November review items R1–R3): **R1**, no time-based recovery (the honest gate decides); **R2**, a settling time (fixes in the first N s after a GPS gap are not used for re-acquisition).
+   - R1 + R2 removes every confident-wrong excursion on the 22 training days and is more accurate than B on the catalogue grid. R1 alone is not enough.
+   - Residual: a consistent bias after a gap (2012-03-17), left to item 3c in WP5.
+   - The 22-day scorecard confirms it: median −1.0% and p95 −16% against the WP1 exit, mean NEES 1.88, no excursion with or without injected outages.
+   - The scorecard's time-based lock-out metric counts natural gaps and the settling window, so D22 counts rejected good fixes instead.
+   - The D1a numbers are agreed in D22, the adoption (15 s settling) in D23.
 
 ### WP4. GPS speed and course (investigation; decision D5)
 
@@ -163,6 +179,11 @@ Low NIS together with high NEES is P2's signature of a wrong error structure. Th
   1. Check them against the reference (units, sign, lag, noise, correlation with the position error).
   2. Adopt a velocity update only if the measurement is informative and not just differenced positions.
 - Scope note: still the consumer GPS, no new sensor.
+- **Results (3 December; worklog):**
+  - `speed` is in m/s and not differenced positions (likely Doppler), but it was set aside: the wheels measure speed better.
+  - `track` is the course in degrees (robust σ 6.5° at 1.2–1.6 m/s, AR(1) τ ≈ 3.5 s, ~2.5° per minute of readings; lag 1.2–1.4 s, so it shares the 1.15 s position delay).
+  - The course update, screened on the development set (off by default), is worse on every headline: median +9%, p95 +16%, heading NEES 1.08 → 2.19 with no gain in heading accuracy, and injected outages ~0.6 m worse.
+  - **D21 (agreed):** not adopted; the code stays, off by default.
 
 ### WP5. Re-tune on full sessions
 
@@ -177,6 +198,9 @@ Low NIS together with high NEES is P2's signature of a wrong error structure. Th
   - B's weighting: A at 20 m keeps a 10% better median than B (2.62 vs 2.93 m); tune B's correlated-σ terms for accuracy inside the consistency band;
   - B's single-fix NIS is 1.42, not 2 (shared correlated error): check the gate probability;
   - the C2 diagnosis suggests dead reckoning drifts on minute time scales in GPS mode in a way the model does not contain.
+- **Carried in from WP3 (worklog):**
+  - `gnss.reacq_settle_s` (15–30 s; 15 s adopted in D23, 30 s within 1–2%). The user values robustness during outages over a 1% gain, so outage-mode robustness weighs first;
+  - re-acquisition of a consistent bias after a gap (2012-03-17): item 3c of WP3, the offset limit scaled by the honest covariance instead of 10 m + 0.1 m/s.
 - **Exit:** configuration frozen; scorecard on all 22 training days.
 
 ### WP6. Remaining validation checks (development plan §7)
@@ -184,6 +208,7 @@ Low NIS together with high NEES is P2's signature of a wrong error structure. Th
 - **RTS smoother** on the same data (segments; stored F, Q and P). It should do at least as well as the filter, and its residuals show which states the filter estimates poorly. Optional GTSAM cross-check.
 - **Stationary-period check:** no motion beyond what bias explains (shares data analysis with WP1.4).
 - **Simulation re-run** of the final configuration on all scenarios. The realistic-scenario NEES should come down from 10.5.
+- **Pre-existing failure:** `test_clean_scenario_tracks_truth` fails (position RMSE 0.124 m vs 0.05 m) since before WP0 (a642d25 and later). The data-backed validation tests never run in CI. Trace it here (worklog, 3 December).
 
 ### WP7. Final evaluation and acceptance (R9, scope locked)
 
@@ -212,7 +237,7 @@ All bands are parameters in `configs/parameters.yaml` (`evaluation.acceptance`, 
 | # | Question | Decision |
 |---|---|---|
 | D1 | **Acceptance bands** | **Agreed:** position NEES at graph nodes, mean ≤ 4 and 95% coverage ≥ 0.85, on training days with GPS; DR normalised RMS 0.7–1.5 at all horizons. **Open:** the GPS robustness criterion. The user is sceptical of "no accepted fix > 20 m off"; a replacement is proposed in D1a. |
-| D1a | **GPS robustness criterion** (open) | Replace the absolute fix limit with two outcome-based checks: (1) **confident-wrong excursions**: time with position NEES above the 99.9% χ² bound, short and rare; (2) **lock-out**: longest run of rejected fixes that were in fact good. Accepted fixes > 20 m off are reported as a diagnostic only. Numbers set from the WP3 catalogue. |
+| D1a | **GPS robustness criterion** (numbers agreed in D22) | Replace the absolute fix limit with two outcome-based checks: (1) **confident-wrong excursions**: time with position NEES above the 99.9% χ² bound, short and rare; (2) **lock-out**: longest run of rejected fixes that were in fact good. Accepted fixes > 20 m off are reported as a diagnostic only. Numbers set from the WP3 catalogue. |
 | D2 | **When accuracy and consistency conflict** | **Agreed:** a structure change may worsen median or p95 accuracy by at most 5%; within that, consistency decides. |
 | D3 | **Development set** | **Agreed:** 8 fixed training sessions (the 6 tuning-grid days, plus 2012-02-18 for the longest natural outage and 2012-10-28 for autumn), all 22 for each confirmation |
 | D4 | **Validation-day hygiene** | **Agreed:** treat 2013-02-23 as seen. Diagnose on it, fix on training-day events, confirm on it. Validation days are used only at the WP3 confirmation and in WP7. |
@@ -230,4 +255,8 @@ All bands are parameters in `configs/parameters.yaml` (`evaluation.acceptance`, 
 | D16 | **GPS reporting delay** (2 December) | **Agreed:** model the measured ~1.15 s delay in the GPS measurement for every candidate: predicted fix = antenna position − L × antenna velocity (Jacobian −L on velocity; causal). Screen A with and without it. |
 | D17 | **GPS error structure** (2 December) | **Agreed:** all four candidates are still screened, each built from the measured structure. Fast GM 2.55 m / 23 s, slow GM 1.39 m / ~950 s, white ~0.1 m (with a small numerical floor). C becomes two GM processes per axis (+2 error states). B uses the two-term formula. A2 decimates at ~2τ_fast. |
 | D18 | **Candidates D and E** (2 December) | **Agreed:** D (robust update) deferred to WP3: the outliers are a separate population tied to outages, low speed and fix mode 2, not a heavy-tailed core. E dropped: no satellite count in the data. |
-| D19 | **WP2 structure** (2 December) | **Proposed:** adopt B (correlation-aware σ per fix, gate on the single-fix covariance) with the 1.15 s delay. The only candidate that meets the WP2 exit; C2 dropped (R7a failure reproduced), C1 kept as the accuracy reference. Next: B with injected outages, then all 22 training days. |
+| D19 | **WP2 structure** (2 December) | **Agreed:** adopt B (correlation-aware σ per fix, gate on the single-fix covariance) with the 1.15 s delay. The only candidate that meets the WP2 exit; C2 dropped (R7a failure reproduced), C1 kept as the accuracy reference. Next: B with injected outages, then all 22 training days. |
+| D20 | **WP2 acceptance** (3 December) | **Agreed:** WP2 done. B meets the D15 exit on all 22 training days (cov95 0.95, median-normalised NEES 0.96, mean NEES 2.45; D2 holds: median +2.4%, p95 −11%). The remaining failures are WP3 events (2012-01-15, 2012-12-01, 2012-03-25); B's median lag is a WP5 tuning item. |
+| D21 | **GPS course update (D5b)** (3 December) | **Agreed:** not adopted; the code stays, off by default. On the development set it is worse on every headline (median +9%, p95 +16%, injected outages ~0.6 m worse), and the heading NEES doubles (1.08 → 2.19) with no gain in heading accuracy, although its innovations look healthy. (`gnss.course_enabled: false`). |
+| D22 | **D1a numbers** (3 December) | **Agreed**, on every training day: (1) confident-wrong excursions (1-Hz position NEES > 13.8): longest ≤ 60 s and ≤ 1% of the session; (2) lock-out: ≤ 30 good fixes (true error ≤ 9 m) rejected in one run without an acceptance, outside the settling window, which is reported separately; (3) accepted fixes > 20 m off: diagnostic only. B fails on 2012-01-15 and 2012-03-25. R1 + R2 passes on all 22 days. |
+| D23 | **WP3 structure** (3 December) | **Agreed:** adopt R1 + R2 at 15 s (the user values robustness during outages over a 1% accuracy gain): `gnss.recovery_enabled: false` (the time-based recovery accepted a bad fix in 6 of 9 cases and never helped) and `gnss.reacq_settle_s: 15`. 22-day scorecard against the WP1 exit: median −1.0%, p95 −16% (D2 holds); NEES mean 1.88, ~2 at every GPS age; no excursion in GPS or outage mode; largest accepted fix 24.6 m (was 66.7 m). 30 s is a near-tie (GPS mode 1–2% better, outage mode p95 worse, twice the lock-out cost), so the value goes into the WP5 search (15–30 s). Then the WP3 exit: the D22 checks in the scorecard and the confirmation on 2013-02-23 with the user (D4). |

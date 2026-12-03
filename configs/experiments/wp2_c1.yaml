@@ -5,3 +5,6 @@ filter:
   gnss:
     error_state: true
     error_gm_slow_sigma_m: 0.0   # no slow process
+    corr_sigma: false             # not the default B (D19): reproduces the WP2 screening run
+    recovery_enabled: true        # not the default since D23: reproduces the screening run
+    reacq_settle_s: 0.0           # not the default since D23: reproduces the screening run

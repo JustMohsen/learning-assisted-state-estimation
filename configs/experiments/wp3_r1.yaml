@@ -1,0 +1,7 @@
+# WP3 candidate R1: no time-based GPS recovery. Under the honest covariance (B, D19) the gate
+# decides; the catalogue (wp3-b_all) found every decisive recovery harmful (6 of 6).
+filter:
+  name: eskf-wp3-r1  # report label
+  gnss:
+    recovery_enabled: false
+    reacq_settle_s: 0.0           # R1 alone (the default since D23 is R1 + R2 at 15 s)

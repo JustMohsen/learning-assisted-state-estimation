@@ -5,3 +5,5 @@ filter:
   name: eskf-wp2-b  # report label
   gnss:
     corr_sigma: true
+    recovery_enabled: true        # not the default since D23: reproduces the screening run
+    reacq_settle_s: 0.0           # not the default since D23: reproduces the screening run

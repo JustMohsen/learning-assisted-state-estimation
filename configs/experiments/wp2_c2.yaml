@@ -4,3 +4,6 @@ filter:
   name: eskf-wp2-c2  # report label
   gnss:
     error_state: true
+    corr_sigma: false             # not the default B (D19): reproduces the WP2 screening run
+    recovery_enabled: true        # not the default since D23: reproduces the screening run
+    reacq_settle_s: 0.0           # not the default since D23: reproduces the screening run

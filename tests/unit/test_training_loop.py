@@ -11,7 +11,7 @@ from lase.filter.runner import initial_condition_from_reference, initial_state, 
 from lase.parameters import Parameters
 from lase.training.loop import LoopBook, Snapshot, run_segment
 from lase.training.pilot import Session, chunk_loss
-from tests.unit.test_runner import _clean_streams
+from tests.unit.test_runner import _clean_streams, _gross_after_outage
 from tests.unit.test_sim_sensors import T0
 
 FIELDS = ("p_w", "v_w", "q_wb", "b_acc", "b_gyr", "b_fog")
@@ -31,11 +31,37 @@ def _neutral(t: int, k: object) -> HeadOutputs:
     return HeadOutputs.neutral(1)
 
 
-def test_matches_run_filter(setup) -> None:  # type: ignore[no-untyped-def]
+@pytest.mark.parametrize("corr_sigma", [False, True])
+def test_matches_run_filter(setup, corr_sigma: bool) -> None:  # type: ignore[no-untyped-def]
     streams, _ref, cfg, params, ic, start = setup
+    if corr_sigma:  # B (D19): R per fix from the time since the last accepted fix
+        cfg = cfg.model_copy(
+            update={"gnss": cfg.gnss.model_copy(update={"corr_sigma": True, "latency_s": 1.15})}
+        )
     t_end = T0 + 60_000_000
     ref_run = run_filter(streams, ic, cfg, params, t_end_us=t_end)
     seg = run_segment(streams, cfg, params, start, t_end, _neutral)
+    for k in FIELDS:
+        assert torch.equal(getattr(seg.state, k), getattr(ref_run.final_state, k)), k
+    assert torch.equal(seg.P, ref_run.final_P)
+
+
+@pytest.mark.parametrize(
+    ("gnss", "offset_m"),
+    [
+        ({"reacq_settle_s": 15.0, "recovery_enabled": False}, 8.0),  # WP3 R1 + R2
+        ({"recovery_after_s": 10.0}, 30.0),  # the time-based recovery fires
+    ],
+)
+def test_matches_run_filter_through_gps_gaps(
+    setup, gnss: dict[str, object], offset_m: float
+) -> None:  # type: ignore[no-untyped-def]
+    streams, _ref, cfg, params, ic, start = setup
+    cfg = cfg.model_copy(update={"gnss": cfg.gnss.model_copy(update=gnss)})
+    s = _gross_after_outage(streams, offset_m, 12.0)
+    t_end = T0 + 90_000_000
+    ref_run = run_filter(s, ic, cfg, params, t_end_us=t_end)
+    seg = run_segment(s, cfg, params, start, t_end, _neutral)
     for k in FIELDS:
         assert torch.equal(getattr(seg.state, k), getattr(ref_run.final_state, k)), k
     assert torch.equal(seg.P, ref_run.final_P)
@@ -80,3 +106,10 @@ def test_gradient_matches_finite_differences(setup, through_burn_in: bool) -> No
             lm, _ = chunk_loss(sess, start, x0 - e, p, burn_delta=burn)
         fd = float(lp - lm) / (2 * eps)
         assert float(d.grad[i]) == pytest.approx(fd, rel=1e-4, abs=1e-9), i
+
+
+def test_course_update_is_refused_by_the_training_loop(setup) -> None:  # type: ignore[no-untyped-def]
+    streams, _ref, cfg, params, _ic, start = setup
+    cfg = cfg.model_copy(update={"gnss": cfg.gnss.model_copy(update={"course_enabled": True})})
+    with pytest.raises(NotImplementedError):
+        run_segment(streams, cfg, params, start, T0 + 30_000_000, _neutral)

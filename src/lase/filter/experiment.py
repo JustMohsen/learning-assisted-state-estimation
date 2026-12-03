@@ -99,7 +99,7 @@ def run_session(
         max_speed_mps=P.data.max_reference_speed_mps,
     )
     row: dict[str, Any] = {"date": date.isoformat(), "mode": mode, **rep.row()}
-    for name, log in (("wheel", res.wheel), ("gnss", res.gnss), ("nhc", res.nonholonomic)):
+    for name, log in _update_logs(res):
         n = len(log["nis"])
         if n:
             dof = log["innovation"].reshape(n, -1).shape[1]  # measurement dimension from the data
@@ -125,6 +125,14 @@ def run_session(
     return row
 
 
+def _update_logs(res: Any) -> list[tuple[str, dict[str, np.ndarray]]]:
+    """Named per-update logs of a run; the course log only when course updates ran (WP4)."""
+    logs = [("wheel", res.wheel), ("gnss", res.gnss), ("nhc", res.nonholonomic)]
+    if len(res.gnss_course.get("t_us", ())):
+        logs.append(("course", res.gnss_course))
+    return logs
+
+
 def _scorecard(
     res: Any,
     ref: Any,
@@ -148,7 +156,7 @@ def _scorecard(
     nodes = sc.node_consistency(res.estimate, e_nodes, acc_t)
     row: dict[str, Any] = sc.nees_stats(nodes, s, prefix="nodes_")
     row["nodes_nees_pos_excursion_longest_s"] = sc.excursion_longest_s(nodes, s)
-    for name, log in (("wheel", res.wheel), ("gnss", res.gnss), ("nhc", res.nonholonomic)):
+    for name, log in _update_logs(res):
         row.update(sc.innovation_stats(name, log, s, t_window))
     if len(g["t_us"]):
         m = (g["t_us"] >= t_window[0]) & (g["t_us"] <= t_window[1])

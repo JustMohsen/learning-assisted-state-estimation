@@ -5,3 +5,6 @@ filter:
   gnss:
     min_interval_s: 45.0 # s between GPS updates (~2 x tau_fast = 46 s)
     sigma_m: 2.92        # m single-fix per-axis sigma
+    corr_sigma: false             # not the default B (D19): reproduces the WP2 screening run
+    recovery_enabled: true        # not the default since D23: reproduces the screening run
+    reacq_settle_s: 0.0           # not the default since D23: reproduces the screening run

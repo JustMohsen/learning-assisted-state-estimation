@@ -35,6 +35,7 @@ from lase.filter.updates import (
     gate_run_limit,
     gate_threshold,
     update_gnss,
+    update_gnss_course,
     update_nonholonomic,
     update_wheel,
 )
@@ -98,9 +99,30 @@ class RunResult:
     gnss_recoveries: int
     gnss_reacquisitions: int = 0
     wheel_forced: int = 0  # wheel readings applied by the rejection-run limit (D9)
+    gnss_course: dict[str, np.ndarray] = field(default_factory=dict)  # course updates (WP4)
 
 
 LearnedFn = Callable[[int, SensorId], HeadOutputs]
+
+
+def heading_change_since(
+    out_t: np.ndarray, out_h: np.ndarray, t_us: int, lag_s: float, yaw_now: float
+) -> float | None:
+    """yaw_now - yaw(t_us - lag_s) (rad, wrapped) from the output heading history.
+
+    Linear interpolation between outputs; ``None`` when the history does not reach back.
+    """
+    if lag_s <= 0:
+        return 0.0
+    tq = t_us - round(lag_s * 1e6)
+    if len(out_t) == 0 or tq < out_t[0]:
+        return None
+    k = int(np.searchsorted(out_t, tq, side="right")) - 1
+    h = float(out_h[k])
+    if k + 1 < len(out_t) and out_t[k + 1] > out_t[k]:
+        f = (tq - out_t[k]) / (out_t[k + 1] - out_t[k])
+        h += f * float(np.remainder(out_h[k + 1] - out_h[k] + np.pi, 2 * np.pi) - np.pi)
+    return float(np.remainder(yaw_now - h + np.pi, 2 * np.pi) - np.pi)
 
 
 def initial_state(
@@ -222,6 +244,7 @@ def run_filter(
     out_ge = np.zeros((n_max, 4))
     n_out = 0
     wheel_log, gnss_log, nhc_log = UpdateLog(), UpdateLog(), UpdateLog()
+    course_log = UpdateLog()
     last_imu: tuple[int, Tensor, Tensor] | None = None
     pending: list[tuple[int, int, int]] = []  # (time, sensor, row)
     fog_prev: float | None = (
@@ -229,11 +252,14 @@ def run_filter(
     )
     last_gnss_accept = ic.t_us
     last_fix_used: int | None = None  # last accepted fix (B's correlation clock)
+    last_course_used: int | None = None  # last accepted course reading (its own clock)
     last_gnss_queued = -(10**18)
     gnss_rejects = 0
     recoveries = 0
     reacquisitions = 0
     reacq: list[tuple[int, np.ndarray]] = []  # candidate fixes during GPS re-acquisition
+    last_fix_seen: int | None = None  # last GPS fix processed (any outcome): detects GPS gaps
+    settle_until = -(10**18)  # fixes before this time are not used for re-acquisition (R2)
     wheel_fail_start: int | None = None  # start of the current run of wheel gate failures
     wheel_forced = 0
     n_steps = 0
@@ -247,6 +273,7 @@ def run_filter(
         st: NavState, Pm: Tensor, t: int, sensor: int, row: int, omega: Tensor
     ) -> tuple[NavState, Tensor]:
         nonlocal last_gnss_accept, gnss_rejects, recoveries, reacquisitions, last_fix_used
+        nonlocal last_course_used, last_fix_seen, settle_until
         nonlocal wheel_fail_start, wheel_forced
         if sensor == SensorId.WHEEL:
             wargs = (
@@ -280,6 +307,9 @@ def run_filter(
             g = cfg.gnss
             gap_us = t - last_gnss_accept
             dt_acc = math.inf if last_fix_used is None else (t - last_fix_used) * 1e-6
+            if last_fix_seen is not None and t - last_fix_seen > g.reacq_trigger_s * 1e6:
+                settle_until = t + round(g.reacq_settle_s * 1e6)  # first fix after a GPS gap
+            last_fix_seen = t
             if g.reacq_enabled and gap_us > g.reacq_trigger_s * 1e6:
                 # Re-acquisition after a gap: evaluate without applying; accept only once
                 # N consecutive gated fixes agree with each other and are plausible for the gap.
@@ -293,9 +323,9 @@ def run_filter(
                     apply=torch.tensor([False]),
                     dt_since_accept_s=dt_acc,
                 )
-                if float(ud.nis[0]) <= gate_threshold(g.gate_prob, 2):
+                if t >= settle_until and float(ud.nis[0]) <= gate_threshold(g.gate_prob, 2):
                     reacq.append((t, ud.innovation[0].numpy()))
-                else:
+                else:  # gated out, or the receiver is still settling after a gap (R2)
                     reacq.clear()
                 reacq[:] = [(tt, r) for tt, r in reacq if t - tt <= g.reacq_window_s * 1e6]
                 if len(reacq) >= g.reacq_min_fixes:
@@ -326,7 +356,8 @@ def run_filter(
             else:
                 gnss_rejects += 1
                 if (
-                    (t - last_gnss_accept) > cfg.gnss.recovery_after_s * 1e6
+                    cfg.gnss.recovery_enabled
+                    and (t - last_gnss_accept) > cfg.gnss.recovery_after_s * 1e6
                     and gnss_rejects >= cfg.gnss.recovery_min_rejections
                 ):
                     # re-acquisition: inflate position uncertainty, then retry this fix
@@ -347,6 +378,32 @@ def run_filter(
                     last_gnss_accept, gnss_rejects = t, 0
                     if bool(ud.accepted[0]):
                         last_fix_used = t
+            dpsi = (
+                heading_change_since(
+                    out_t[:n_out], out_h[:n_out], t, g.latency_s, float(yaw_of(st.C_wb)[0])
+                )
+                if g.course_enabled
+                else None
+            )
+            if (
+                dpsi is not None
+                and bool(ud.accepted[0])
+                and gps.speed[row] >= g.course_min_speed_mps
+                and np.isfinite(gps.track[row])
+            ):
+                # WP4 candidate: the course of a fix whose position was accepted
+                dtc = math.inf if last_course_used is None else (t - last_course_used) * 1e-6
+                z_c = torch.tensor([math.radians(float(gps.track[row]))], dtype=D)
+                st, Pm, cd = update_gnss_course(
+                    st, Pm, z_c, omega, params, g, dtc, torch.tensor([dpsi], dtype=D)
+                )
+                if bool(cd.accepted[0]):
+                    last_course_used = t
+                course_log.t_us.append(t)
+                course_log.innovation.append(cd.innovation[0].numpy())
+                course_log.S.append(cd.S[0].numpy())
+                course_log.nis.append(float(cd.nis[0]))
+                course_log.accepted.append(bool(cd.accepted[0]))
             log = gnss_log
         log.t_us.append(t)
         log.innovation.append(ud.innovation[0].numpy())
@@ -479,6 +536,7 @@ def run_filter(
         gnss_recoveries=recoveries,
         gnss_reacquisitions=reacquisitions,
         wheel_forced=wheel_forced,
+        gnss_course=course_log.arrays(),
     )
 
 

@@ -567,3 +567,87 @@ def test_forced_wheel_update_applies_a_gated_out_reading() -> None:
     assert bool(d.accepted[0])
     assert float(torch.linalg.norm(s.v_w - x0.v_w)) > 0.0
     assert torch.all(torch.linalg.eigvalsh(P2[0]) > 0)
+
+
+def _course_setup():  # type: ignore[no-untyped-def]
+    from lase.filter.so3 import so3_exp
+
+    base = FilterConfig()
+    cfg = base.gnss.model_copy(update={"course_enabled": True, "latency_s": 1.15})
+    params = FilterParams.build(load_calibration(), base)
+    x0 = _state()
+    x0 = NavState(
+        x0.p_w,
+        x0.v_w,
+        matrix_to_quat(so3_exp(torch.tensor([[0.05, -0.08, -0.3]], dtype=D))),
+        x0.b_acc,
+        x0.b_gyr,
+        x0.b_fog,
+        x0.wheel_scale,
+        x0.gps_err,
+        x0.grade,
+    )
+    omega = torch.tensor([[0.02, -0.03, 0.25]], dtype=D)  # turning at 0.25 rad/s
+    return cfg, params, x0, omega
+
+
+def test_gnss_course_jacobian_matches_autograd() -> None:
+    from lase.filter.updates import gnss_course_jacobian, gnss_course_prediction
+
+    _, params, x0, omega = _course_setup()
+    dpsi = torch.tensor([0.2], dtype=D)  # a known input: constant under the error state
+    J = _H_numeric(lambda x: gnss_course_prediction(x, omega, params, dpsi)[:, None], x0)
+    H = gnss_course_jacobian(x0, omega, params)[0]
+    np.testing.assert_allclose(H.numpy(), J.numpy(), atol=1e-10)
+    assert float(H[0, 6:9].abs().sum()) > 0  # the lever-arm rate makes it see attitude
+
+
+def test_gnss_course_prediction_is_the_velocity_direction_minus_the_turn() -> None:
+    from lase.filter.updates import gnss_course_prediction
+
+    _, params, x0, omega = _course_setup()
+    zero = torch.zeros(1, 3, dtype=D)
+    x = NavState(
+        x0.p_w,
+        torch.tensor([[0.0, 1.3, 0.0]], dtype=D),  # due east
+        x0.q_wb,
+        *(x0.b_acc, x0.b_gyr, x0.b_fog, x0.wheel_scale, x0.gps_err, x0.grade),
+    )
+    assert float(gnss_course_prediction(x, zero, params)[0]) == pytest.approx(np.pi / 2)
+    dpsi = torch.tensor([0.3], dtype=D)
+    lag = gnss_course_prediction(x, omega, params, dpsi) - gnss_course_prediction(x, omega, params)
+    assert float(lag[0]) == pytest.approx(-0.3, abs=1e-12)
+
+
+def test_course_variance_is_ar1_equivalent() -> None:
+    import math
+
+    cfg, *_ = _course_setup()
+    s2 = math.radians(7.0) ** 2
+    assert cfg.course_var(math.inf) == pytest.approx(s2)
+    rho = math.exp(-1.0 / 3.5)
+    assert cfg.course_var(1.0) == pytest.approx(s2 * (1 + rho) / (1 - rho))  # ~7x at 1 Hz
+
+
+def test_gnss_course_update_wraps_turns_heading_and_gates() -> None:
+    import math
+
+    from lase.filter.updates import gnss_course_prediction, update_gnss_course
+
+    cfg, params, x0, omega = _course_setup()
+    dpsi = torch.tensor([0.1], dtype=D)
+    P = torch.diag(torch.full((N_ERR,), 0.01, dtype=D))[None]
+    P[:, 8, 8] = math.radians(5.0) ** 2  # some yaw uncertainty
+    h = float(gnss_course_prediction(x0, omega, params, dpsi)[0])
+    # a reading 4 deg clockwise of the prediction, written across the +-pi seam
+    z = torch.tensor([h + math.radians(4.0) - 2 * math.pi], dtype=D)
+    x1, P1, d = update_gnss_course(x0, P, z, omega, params, cfg, math.inf, dpsi)
+    assert bool(d.accepted[0])
+    assert float(d.innovation[0, 0]) == pytest.approx(math.radians(4.0), abs=1e-12)  # wrapped
+    h1 = float(gnss_course_prediction(x1, omega, params, dpsi)[0])
+    assert 0 < h1 - h < math.radians(4.0)  # the heading moved toward the reading
+    assert float(P1[0, 8, 8]) < float(P[0, 8, 8])
+    far = torch.tensor([h + math.radians(60.0)], dtype=D)
+    _, P2, d2 = update_gnss_course(x0, P, far, omega, params, cfg, 1.0, dpsi)
+    assert not bool(d2.accepted[0])  # gated on the single-reading covariance, not the 1-Hz R
+    assert torch.equal(P2, P)
