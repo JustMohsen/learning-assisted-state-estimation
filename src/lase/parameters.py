@@ -54,6 +54,9 @@ class AcceptanceParams(Config):
     dr_norm_rms_max: float = 1.5
     dr_horizons_s: tuple[float, ...] = (10.0, 30.0, 60.0, 120.0, 300.0, 600.0)
     accuracy_tolerance_frac: float = 0.05
+    excursion_longest_max_s: float = 60.0
+    excursion_frac_max: float = 0.01
+    lockout_good_fixes_max: float = 30.0
 
 
 class ScorecardParams(Config):

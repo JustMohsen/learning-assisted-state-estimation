@@ -137,13 +137,15 @@ evaluation:
     dr_norm_rms_max: 1.5             # same, max (above = overconfident) [user decision D1]
     dr_horizons_s: [10.0, 30.0, 60.0, 120.0, 300.0, 600.0]  # s after the reference start where the dead-reckoning band is checked [user decision D1]
     accuracy_tolerance_frac: 0.05    # a model-structure change may worsen graph-node median or p95 position error by at most this fraction; within it, consistency decides [user decision D2]
-    # GPS robustness criterion (D1a): deferred by the user; the scorecard reports diagnostics only (evaluation.scorecard)
+    excursion_longest_max_s: 60.0    # GPS robustness (D1a): longest confident-wrong excursion (position NEES above the 99.9% bound) per session, at graph nodes [user decision D22]
+    excursion_frac_max: 0.01         # GPS robustness (D1a): max fraction of a session's graph nodes in excursion [user decision D22]
+    lockout_good_fixes_max: 30       # GPS robustness (D1a): max good fixes (error <= gps_good_fix_m) rejected in one run without an acceptance, outside the settling window (gnss.reacq_settle_s); accepted fixes > 20 m are a diagnostic only [user decision D22]
   scorecard:                         # Phase 3 scorecard diagnostics (lase.evaluation.scorecard; WP0)
     gps_age_bins_s: [2.0, 10.0, 30.0, 120.0]  # s bin edges of time since the last accepted GPS fix for binned NEES (shows overconfidence growing in outages) [design]
     whiteness_lags_s: [1.0, 10.0, 60.0]  # s lags of the whitened-innovation autocorrelation (ideal 0; long-lag correlation = error modelled as white) [design]
     whiteness_pair_tolerance: 0.5    # pairs farther than this x the median update interval from t + lag are dropped (gaps never pair distant samples) [design]
     excursion_prob: 0.999            # chi-square probability of the position-NEES excursion bound (2 dof: 13.8) [design]
-    gps_gross_fix_m: 20.0            # m; accepted fixes farther than this from the reference antenna are counted (diagnostic only, D1a deferred) [design]
+    gps_gross_fix_m: 20.0            # m; accepted fixes farther than this from the reference antenna are counted (diagnostic only, D22) [design]
     gps_good_fix_m: 9.0              # m; a fix this close to the reference is "good" for lock-out: 99% radius of the Phase 2 GPS error fit, sqrt(1.44^2 + 2.53^2) x sqrt(9.21) [measured]
 
 training:                            # method B: learned noise and constants (Phase 4; plans/PHASE_4_TRAINING.md). Anchors = the filter values above (baseline A)

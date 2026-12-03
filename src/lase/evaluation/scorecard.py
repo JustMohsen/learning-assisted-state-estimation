@@ -9,9 +9,10 @@ Added for the Phase 3 completion plan (plans/PHASE_3_COMPLETION.md, WP0):
 - **innovation whiteness**: autocorrelation of the whitened innovations at fixed time lags.
   A consistent filter has white innovations; correlation at long lags is an error the model
   treats as white;
-- **GPS fix diagnostics** (criterion D1a deferred): fix error against the reference
-  antenna position for accepted and rejected fixes, and the longest lock-out, i.e. the
-  span during which good fixes were rejected.
+- **GPS fix diagnostics**: fix error against the reference antenna position for accepted
+  and rejected fixes; the time-based lock-out (span during which good fixes were rejected;
+  it also counts natural gaps); and the D1a lock-out of decision D22, the most good fixes
+  rejected in one run without an acceptance, outside the settling window after GPS gaps.
 """
 
 from __future__ import annotations
@@ -199,15 +200,48 @@ def gps_fix_errors(t_us: I64, streams: SensorStreams, ref: Reference, l_gps_b: F
     return err
 
 
+def lockout_good_fixes(
+    t_us: I64,
+    accepted: np.ndarray,
+    good: np.ndarray,
+    settle_s: float = 0.0,
+    gap_s: float = np.inf,
+) -> int:
+    """Most good fixes rejected in one run without an accepted fix (D1a lock-out, D22).
+
+    Fixes inside a settling window are not counted: the window starts at the first fix after
+    a gap longer than ``gap_s`` between consecutive logged fixes and lasts ``settle_s``
+    (``gnss.reacq_trigger_s`` and ``gnss.reacq_settle_s``, as in the filter). Counting fixes
+    rather than seconds keeps natural gaps inside a run out of the measure.
+    """
+    best = cur = 0
+    settle_until = -np.inf
+    prev: int | None = None
+    for ti, ai, gi in zip(t_us, accepted, good, strict=True):
+        if prev is not None and (ti - prev) * 1e-6 > gap_s:
+            settle_until = ti + settle_s * 1e6
+        prev = int(ti)
+        if ai:
+            cur = 0
+        elif gi and ti >= settle_until:
+            cur += 1
+            best = max(best, cur)
+    return best
+
+
 def gps_diagnostics(
     log: dict[str, np.ndarray],
     fix_err_m: F64,
     s: ScorecardSettings,
+    settle_s: float = 0.0,
+    gap_s: float = np.inf,
 ) -> dict[str, float]:
     """Accepted-fix errors and lock-out (good fixes rejected) for the GPS updates of a run.
 
-    Lock-out: from the first rejected *good* fix (error <= ``gps_good_fix_m``) after an
-    accepted fix until the next accepted fix (or the end of the run).
+    Time-based lock-out: from the first rejected *good* fix (error <= ``gps_good_fix_m``)
+    after an accepted fix until the next accepted fix (or the end of the run); natural gaps
+    inside count. D1a lock-out (D22): :func:`lockout_good_fixes` with the settling window
+    ``settle_s`` after gaps longer than ``gap_s``.
     """
     t, acc = log["t_us"], log["accepted"]
     out: dict[str, float] = {"gps_fixes_evaluated": float(len(t))}
@@ -236,6 +270,7 @@ def gps_diagnostics(
         longest, total = max(longest, span), total + span
     out["gps_lockout_longest_s"] = longest
     out["gps_lockout_total_s"] = total
+    out["gps_lockout_good_fixes_max"] = float(lockout_good_fixes(t, acc, good, settle_s, gap_s))
     return out
 
 
@@ -277,12 +312,16 @@ def pool_sessions(
         ("gps_lockout_longest_s", "max"),
         ("gps_accepted_err_max_m", "max"),
         ("nodes_nees_pos_excursion_longest_s", "max"),
+        ("gps_lockout_good_fixes_max", "max"),
         ("gnss_recoveries", "sum"),
         ("gnss_reacquisitions", "sum"),
     ):
         v = np.array([r.get(key, np.nan) for r in rows], dtype=float)
         if np.isfinite(v).any():
             out[key] = float(np.nansum(v) if how == "sum" else np.nanmax(v))
+    v = np.array([r.get("nodes_nees_pos_excursion_frac", np.nan) for r in rows], dtype=float)
+    if np.isfinite(v).any():  # worst session (D22 is a per-session limit)
+        out["nodes_nees_pos_excursion_frac_worst"] = float(np.nanmax(v))
     for key in rows[0]:  # injected/natural outage curves: mean of the session medians
         if key.startswith(("inj_outage_med_at_", "nat_outage_med_at_")) or key.startswith(
             "rpe60s_nodes_trans"
@@ -293,12 +332,28 @@ def pool_sessions(
 
 
 def acceptance_checks(
-    summary: dict[str, float], nees_mean_max: float, cov95_min: float
+    summary: dict[str, float],
+    nees_mean_max: float,
+    cov95_min: float,
+    excursion_longest_max_s: float = np.inf,
+    excursion_frac_max: float = np.inf,
+    lockout_good_fixes_max: float = np.inf,
 ) -> dict[str, Any]:
-    """Phase 3 acceptance bands that a with-GPS run can be checked against (D1)."""
+    """Phase 3 acceptance checks of a with-GPS run: the D1 bands (pooled) and the D1a GPS
+    robustness limits of D22 (worst session: excursions at graph nodes, lock-out in fixes)."""
     m = summary.get("nodes_nees_pos_mean", np.nan)
     c = summary.get("nodes_nees_pos_cov95", np.nan)
+    el = summary.get("nodes_nees_pos_excursion_longest_s", np.nan)
+    ef = summary.get("nodes_nees_pos_excursion_frac_worst", np.nan)
+    lk = summary.get("gps_lockout_good_fixes_max", np.nan)
     return {
         "pass_nees_pos_mean": bool(np.isfinite(m) and m <= nees_mean_max),
         "pass_nees_pos_cov95": bool(np.isfinite(c) and c >= cov95_min),
+        "pass_gps_excursions": bool(
+            np.isfinite(el)
+            and np.isfinite(ef)
+            and el <= excursion_longest_max_s
+            and ef <= excursion_frac_max
+        ),
+        "pass_gps_lockout": bool(np.isfinite(lk) and lk <= lockout_good_fixes_max),
     }

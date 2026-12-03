@@ -5,8 +5,10 @@ import pytest
 
 from lase.evaluation.scorecard import (
     ScorecardSettings,
+    acceptance_checks,
     gps_diagnostics,
     lag_autocorrelation,
+    lockout_good_fixes,
     nees_stats,
     whiten,
 )
@@ -82,3 +84,46 @@ def test_gps_lockout_and_gross_counts() -> None:
     assert out["gps_accepted_err_max_m"] == 25.0
     assert out["gps_rejected_good_frac"] == pytest.approx(3 / 6)
     assert out["gps_rejected_bad_frac"] == pytest.approx(3 / 4)
+
+
+def test_lockout_good_fixes_counts_fixes_outside_the_settling_window() -> None:
+    # fixes at 1 Hz; a 20 s gap before t = 30 s; all rejected good fixes unless marked
+    t = (np.r_[np.arange(10), np.arange(30, 50)] * 1e6).astype(np.int64)
+    acc = np.zeros(len(t), bool)
+    acc[:3] = True  # accepted until 2 s, then a run without acceptance to the end
+    good = np.ones(len(t), bool)
+    # no settling window: 7 rejected before the gap + 20 after, one run
+    assert lockout_good_fixes(t, acc, good) == 27
+    # a 15 s window after the gap: fixes at 30..44 s are not counted (7 + 5)
+    assert lockout_good_fixes(t, acc, good, settle_s=15.0, gap_s=5.0) == 12
+    # an acceptance resets the run; bad fixes are never counted
+    acc2, good2 = acc.copy(), good.copy()
+    acc2[12] = True  # accepted at 32 s
+    good2[3:5] = False
+    assert lockout_good_fixes(t, acc2, good2) == 17  # 33..49 s
+    out = gps_diagnostics({"t_us": t, "accepted": acc}, np.full(len(t), 2.0), S, 15.0, 5.0)
+    assert out["gps_lockout_good_fixes_max"] == 12
+
+
+def test_acceptance_checks_gps_robustness() -> None:
+    base = {"nodes_nees_pos_mean": 2.0, "nodes_nees_pos_cov95": 0.95}
+    ok = {
+        **base,
+        "nodes_nees_pos_excursion_longest_s": 40.0,
+        "nodes_nees_pos_excursion_frac_worst": 0.005,
+        "gps_lockout_good_fixes_max": 30.0,
+    }
+    r = acceptance_checks(ok, 4.0, 0.85, 60.0, 0.01, 30.0)
+    assert r["pass_gps_excursions"]
+    assert r["pass_gps_lockout"]
+    r = acceptance_checks(
+        {**ok, "nodes_nees_pos_excursion_longest_s": 61.0}, 4.0, 0.85, 60.0, 0.01, 30.0
+    )
+    assert not r["pass_gps_excursions"]
+    r = acceptance_checks(
+        {**ok, "nodes_nees_pos_excursion_frac_worst": 0.02}, 4.0, 0.85, 60.0, 0.01, 30.0
+    )
+    assert not r["pass_gps_excursions"]
+    r = acceptance_checks({**ok, "gps_lockout_good_fixes_max": 31.0}, 4.0, 0.85, 60.0, 0.01, 30.0)
+    assert not r["pass_gps_lockout"]
+    assert not acceptance_checks(base, 4.0, 0.85)["pass_gps_lockout"]  # missing = not passed

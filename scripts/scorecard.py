@@ -1,21 +1,24 @@
 """Phase 3 scorecard: one configuration, full training-day sessions, accuracy + consistency.
 
     uv run python scripts/scorecard.py TAG [--override NAME ...] [--all] [--modes gps,outages]
+    uv run python scripts/scorecard.py TAG --validation DATE [...]   # confirmation only (D4)
 
 TAG names the output folder: reports/phase3_baseline/scorecard/TAG/ with
 - sessions.csv: one row per (session, mode);
 - summary.csv: one pooled row per mode (graph-node accuracy and NEES, NIS, whiteness, GPS
-  diagnostics), with the D1 acceptance checks for the with-GPS mode;
+  diagnostics), with the D1 and D22 acceptance checks for the with-GPS mode;
 - provenance.json: git state, overrides, dates, the parameters snapshot.
 
 Sessions: ``evaluation.dev_sessions`` (development set, D3) or, with ``--all``, all 22
-training days (confirmation). Training days only: validation days are never scored here.
+training days (confirmation). Validation days only with ``--validation DATE``, an explicit
+confirmation run (D4: at the WP3 confirmation and in WP7, with the user); never for tuning.
 Overrides: files in configs/experiments/ (bare names) or paths, deep-merged in order.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import time
 
@@ -34,15 +37,30 @@ def main() -> int:
     ap.add_argument("tag")
     ap.add_argument("--override", action="append", default=[])
     ap.add_argument("--all", action="store_true", help="all 22 training days")
+    ap.add_argument(
+        "--validation",
+        action="append",
+        default=[],
+        help="validation day(s) to confirm on instead of training days (D4; with the user)",
+    )
     ap.add_argument("--modes", default="gps,outages")
     ap.add_argument("--workers", type=int, default=None)
     a = ap.parse_args()
 
     params = load_parameters(overrides=a.override)
-    train = set(load_split().dates(Split.TRAIN))
-    dates = sorted(train) if a.all else list(params.evaluation.dev_sessions)
-    if not set(dates) <= train:
-        raise SystemExit(f"non-training dates requested: {sorted(set(dates) - train)}")
+    split = load_split()
+    train = set(split.dates(Split.TRAIN))
+    if a.validation:
+        if a.all:
+            raise SystemExit("--validation and --all are exclusive")
+        val = set(split.dates(Split.VALIDATION))
+        dates = sorted(dt.date.fromisoformat(d) for d in a.validation)
+        if not set(dates) <= val:
+            raise SystemExit(f"not validation days: {sorted(set(dates) - val)}")
+    else:
+        dates = sorted(train) if a.all else list(params.evaluation.dev_sessions)
+        if not set(dates) <= train:
+            raise SystemExit(f"non-training dates requested: {sorted(set(dates) - train)}")
     modes = [m.strip() for m in a.modes.split(",")]
     out = repo_root() / "reports" / "phase3_baseline" / "scorecard" / a.tag
     out.mkdir(parents=True, exist_ok=True)
@@ -52,6 +70,7 @@ def main() -> int:
                 "tag": a.tag,
                 "overrides": a.override,
                 "dates": [d.isoformat() for d in dates],
+                "validation_confirmation": bool(a.validation),
                 "modes": modes,
                 "git": git_state(),
                 "started": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -75,7 +94,16 @@ def main() -> int:
         row = {"mode": m, **pool_sessions([r for r, _ in ok], [n for _, n in ok], s)}
         row["failed_sessions"] = sum(1 for r, n in results if r["mode"] == m and n is None)
         if m == "gps":
-            row.update(acceptance_checks(row, acc.nees_pos_mean_max, acc.nees_pos_cov95_min))
+            row.update(
+                acceptance_checks(
+                    row,
+                    acc.nees_pos_mean_max,
+                    acc.nees_pos_cov95_min,
+                    acc.excursion_longest_max_s,
+                    acc.excursion_frac_max,
+                    acc.lockout_good_fixes_max,
+                )
+            )
         summary.append(row)
     df = pd.DataFrame(summary)
     df.to_csv(out / "summary.csv", index=False, float_format="%.5g")

@@ -117,7 +117,7 @@ def run_session(
     row["wall_s"] = res.wall_time_s
     row["us_per_step"] = 1e6 * res.wall_time_s / max(res.n_imu_steps, 1)
     if with_scorecard:
-        sc_row, nodes = _scorecard(res, ref, streams, cal, t_window, P)
+        sc_row, nodes = _scorecard(res, ref, streams, cal, t_window, P, run_cfg)
         row.update(sc_row)
         return row, nodes
     if return_details:
@@ -140,6 +140,7 @@ def _scorecard(
     cal: Any,
     t_window: tuple[int, int],
     P: Parameters,
+    cfg: FilterConfig,
 ) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
     """Scorecard metrics of one run (graph-node consistency, whiteness, GPS diagnostics)."""
     s = scorecard_settings(P)
@@ -162,7 +163,8 @@ def _scorecard(
         m = (g["t_us"] >= t_window[0]) & (g["t_us"] <= t_window[1])
         gl = {k: v[m] for k, v in g.items()}
         err = sc.gps_fix_errors(gl["t_us"], streams, ref, np.asarray(cal.sensors.gps.l_b))
-        row.update(sc.gps_diagnostics(gl, err, s))
+        g_cfg = cfg.gnss  # the settling window of the run (D22 lock-out)
+        row.update(sc.gps_diagnostics(gl, err, s, g_cfg.reacq_settle_s, g_cfg.reacq_trigger_s))
     return row, nodes
 
 
