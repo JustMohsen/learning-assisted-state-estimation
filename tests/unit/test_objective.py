@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from lase.evaluation.objective import ObjectiveSettings, objective, verdict
+from lase.evaluation.objective import ObjectiveSettings, objective, targeted_verdict, verdict
 
 S = ObjectiveSettings()  # 0.4 / 0.4 / 0.2, outage weight 0.5, gain > 1%, >= 75% of days
 
@@ -63,3 +63,29 @@ def test_adoption_needs_pooled_gain_and_most_days() -> None:
     assert v["days_ok"]
     assert not v["gain_ok"]
     assert not v["better"]
+
+
+def test_targeted_fix_rule_judges_a_change_that_touches_one_day() -> None:
+    ref_days = {f"d{i}": _row(2.0, 4.0) for i in range(8)}
+    # the fix improves the target day by 10% and leaves the other days exactly unchanged
+    fix = {**ref_days, "d3": _row(1.8, 3.6)}
+    pooled = _row(1.98, 3.96)
+    tuning = verdict(pooled, _row(2.0, 4.0), fix, ref_days, S)
+    assert not tuning["better"]  # 1 of 8 days "improved": the tuning rule cannot judge this
+    v = targeted_verdict(pooled, _row(2.0, 4.0), fix, ref_days, ["d3"], S)
+    assert v["pooled_ok"]
+    assert v["no_day_worse"]
+    assert v["targets_better"]
+    assert v["better"]
+    # a side effect costing another day 2% fails, even with the target fixed
+    side = {**fix, "d5": _row(2.04, 4.08)}
+    v = targeted_verdict(pooled, _row(2.0, 4.0), side, ref_days, ["d3"], S)
+    assert v["worst_day"] == "d5"
+    assert not v["no_day_worse"]
+    assert not v["better"]
+    # a change that helps elsewhere but not the target fails
+    v = targeted_verdict(pooled, _row(2.0, 4.0), fix, ref_days, ["d4"], S)
+    assert not v["targets_better"]
+    assert not v["better"]
+    with pytest.raises(ValueError, match="not in both runs"):
+        targeted_verdict(pooled, _row(2.0, 4.0), fix, ref_days, ["2012-03-17"], S)

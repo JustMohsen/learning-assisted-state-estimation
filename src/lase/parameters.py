@@ -80,6 +80,7 @@ class ObjectiveParams(Config):
     outage_weight: float = 0.5
     min_gain_frac: float = 0.01
     min_days_frac: float = 0.75
+    max_day_loss_frac: float = 0.01
 
 
 class EvaluationParams(Config):

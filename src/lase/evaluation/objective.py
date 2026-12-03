@@ -9,16 +9,22 @@ the same sessions**:
     J_part = (w_med * med / med_ref + w_mean * mean / mean_ref + w_p90 * p90 / p90_ref) / sum(w)
     J      = (1 - w_out) * J_track + w_out * J_outage        (J_track alone without outages)
 
-J = 1 is the reference; lower is better. A change is adopted only if the pooled J gains more
-than ``min_gain_frac`` **and** the per-session J improves on at least ``min_days_frac`` of
-the sessions (day-to-day noise is ~1-2%). Consistency (D1) and GPS robustness (D22) are
-constraints checked separately, not part of J (D2).
+J = 1 is the reference; lower is better. Two adoption rules (consistency, D1, and GPS
+robustness, D22, are constraints checked separately, not part of J; D2):
+
+- **tuning rule** (:func:`verdict`; D24), for knobs, which change every session: the pooled J
+  gains more than ``min_gain_frac`` **and** the per-session J improves on at least
+  ``min_days_frac`` of the sessions (day-to-day noise is ~1-2%);
+- **targeted-fix rule** (:func:`targeted_verdict`; D27), for structural changes aimed at
+  specific events, which leave most sessions unchanged (J exactly 1, so the tuning rule could
+  never pass): the pooled J improves, no session worsens by more than ``max_day_loss_frac``,
+  and every target session improves.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -35,6 +41,7 @@ class ObjectiveSettings:
     outage_weight: float = 0.5
     min_gain_frac: float = 0.01
     min_days_frac: float = 0.75
+    max_day_loss_frac: float = 0.01
 
     @property
     def weights(self) -> dict[str, float]:
@@ -88,14 +95,13 @@ def verdict(
     sessions_ref: Mapping[str, Mapping[str, Any]],
     s: ObjectiveSettings,
 ) -> dict[str, Any]:
-    """Pooled J, per-session J and the adoption rule.
+    """Pooled J, per-session J and the tuning rule (D24).
 
     ``sessions`` and ``sessions_ref`` map a session key (the date) to its scorecard row; only
     sessions present in both count.
     """
     out: dict[str, Any] = dict(objective(pooled, pooled_ref, s))
-    common = sorted(set(sessions) & set(sessions_ref))
-    per_day = {d: objective(sessions[d], sessions_ref[d], s)["J"] for d in common}
+    per_day = _per_day(sessions, sessions_ref, s)
     n = len(per_day)
     improved = sum(1 for j in per_day.values() if j < 1.0)
     need = math.ceil(s.min_days_frac * n - 1e-9)
@@ -106,3 +112,43 @@ def verdict(
     out["better"] = out["gain_ok"] and out["days_ok"]
     out["per_day"] = per_day
     return out
+
+
+def targeted_verdict(
+    pooled: Mapping[str, Any],
+    pooled_ref: Mapping[str, Any],
+    sessions: Mapping[str, Mapping[str, Any]],
+    sessions_ref: Mapping[str, Mapping[str, Any]],
+    targets: Sequence[str],
+    s: ObjectiveSettings,
+) -> dict[str, Any]:
+    """Pooled J, per-session J and the targeted-fix rule (D27) for a structural change aimed
+    at the events in the ``targets`` sessions: pooled J < 1, no session J above
+    ``1 + max_day_loss_frac``, and J < 1 on every target session. Whether the target event
+    itself is fixed is checked by the analyst on its own metric as well."""
+    if not targets:
+        raise ValueError("the targeted-fix rule needs at least one target session")
+    out: dict[str, Any] = dict(objective(pooled, pooled_ref, s))
+    per_day = _per_day(sessions, sessions_ref, s)
+    missing = [t for t in targets if t not in per_day]
+    if missing:
+        raise ValueError(f"target sessions not in both runs: {missing}")
+    worst = max(per_day, key=lambda d: per_day[d])
+    out["days"] = len(per_day)
+    out["worst_day"] = worst
+    out["worst_day_J"] = per_day[worst]
+    out["pooled_ok"] = bool(out["J"] < 1.0)
+    out["no_day_worse"] = bool(per_day[worst] <= 1.0 + s.max_day_loss_frac)
+    out["targets_better"] = all(per_day[t] < 1.0 for t in targets)
+    out["better"] = out["pooled_ok"] and out["no_day_worse"] and out["targets_better"]
+    out["per_day"] = per_day
+    return out
+
+
+def _per_day(
+    sessions: Mapping[str, Mapping[str, Any]],
+    sessions_ref: Mapping[str, Mapping[str, Any]],
+    s: ObjectiveSettings,
+) -> dict[str, float]:
+    common = sorted(set(sessions) & set(sessions_ref))
+    return {d: objective(sessions[d], sessions_ref[d], s)["J"] for d in common}
