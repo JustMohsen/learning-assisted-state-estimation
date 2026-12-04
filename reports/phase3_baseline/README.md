@@ -1,6 +1,6 @@
 # Phase 3 Report: the Classical ESKF (Baseline A, `baseline-a-v1`)
 
-*4 December 2026. Plans: [PHASE_3_BASELINE.md](../../plans/PHASE_3_BASELINE.md) (original, 14–15 November) and [PHASE_3_COMPLETION.md](../../plans/PHASE_3_COMPLETION.md) (completion, WP0–WP7, decisions D1–D29). Log: [PHASE_3_WORKLOG.md](../../plans/PHASE_3_WORKLOG.md). Status: **complete, pending the user's acceptance.** The November pilot baseline (tag `baseline-a-pilot`) and its report are in the git history; its numbers appear below only for comparison.*
+*4 December 2026. Plans: [PHASE_3_BASELINE.md](../../plans/PHASE_3_BASELINE.md) (original, 14–15 November) and [PHASE_3_COMPLETION.md](../../plans/PHASE_3_COMPLETION.md) (completion, WP0–WP7, decisions D1–D29). Log: [PHASE_3_WORKLOG.md](../../plans/PHASE_3_WORKLOG.md). Status: **complete and accepted (4 December 2026).** The November pilot baseline (tag `baseline-a-pilot`) and its report are in the git history; its numbers appear below only for comparison.*
 
 ## Summary
 

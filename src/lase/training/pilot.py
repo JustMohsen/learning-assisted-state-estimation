@@ -6,12 +6,20 @@ exp(2 delta)). delta = 0 is exactly baseline A. The loss on one chunk is the Hub
 loss over the loss window (position, wrapped heading, velocity against the dense
 reference, each normalised); the anchor penalty is added once per optimiser step,
 divided by the number of training chunks (a Gaussian prior on the whole training set).
+
+GPS: with white GPS the learned sigma is ``gnss.sigma_m``; with the correlation-aware GPS
+model (baseline A v1, ``gnss.corr_sigma``) the multiplier scales every part of the GPS
+error model (white + both Gauss-Markov parts) and so the whole R and the gate, and the
+reported sigma is the model's single-fix sigma. :func:`config_with` writes the learned
+values into a configuration, so a full replay runs exactly what training learned.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import functools
+import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -44,13 +52,50 @@ def learned_head(delta: Tensor) -> HeadOutputs:
     )
 
 
+def _gnss_sigma(cfg: FilterConfig) -> float:
+    """Per-axis GPS sigma (m) that the GPS multiplier scales."""
+    g = cfg.gnss
+    if g.error_state:  # the multiplier would scale only the white part there
+        raise NotImplementedError("the pilot's GPS sigma is not defined with GPS error states")
+    return math.sqrt(g.single_fix_var) if g.corr_sigma else g.sigma_m
+
+
 def anchors(cfg: FilterConfig) -> dict[str, float]:
     """Baseline-A values the deltas are relative to."""
     return {
-        "gnss_sigma": cfg.gnss.sigma_m,
+        "gnss_sigma": _gnss_sigma(cfg),
         "wheel_sigma": cfg.wheel.sigma_mps,
         "lateral_sigma": cfg.nonholonomic.sigma_lateral_mps,
     }
+
+
+def learned_overrides(cfg: FilterConfig, delta: Sequence[float]) -> dict[str, dict[str, float]]:
+    """``filter`` overrides that put the learned sigmas (order of ``LEARNED``) into ``cfg``."""
+    f = [math.exp(float(d)) for d in delta]  # sigma factors
+    _gnss_sigma(cfg)  # refuses GPS error states
+    g = cfg.gnss
+    gnss = (
+        {
+            "error_white_sigma_m": g.error_white_sigma_m * f[0],
+            "error_gm_sigma_m": g.error_gm_sigma_m * f[0],
+            "error_gm_slow_sigma_m": g.error_gm_slow_sigma_m * f[0],
+        }
+        if g.corr_sigma
+        else {"sigma_m": g.sigma_m * f[0]}
+    )
+    return {
+        "gnss": gnss,
+        "wheel": {"sigma_mps": cfg.wheel.sigma_mps * f[1]},
+        "nonholonomic": {"sigma_lateral_mps": cfg.nonholonomic.sigma_lateral_mps * f[2]},
+    }
+
+
+def config_with(cfg: FilterConfig, delta: Sequence[float], name: str = "pilot-b") -> FilterConfig:
+    """``cfg`` with the learned sigmas: runs like ``cfg`` with ``learned_head(delta)``."""
+    upd: dict[str, object] = {"name": name}
+    for section, values in learned_overrides(cfg, delta).items():
+        upd[section] = getattr(cfg, section).model_copy(update=values)
+    return cfg.model_copy(update=upd)
 
 
 def anchor_sigmas(p: Parameters) -> Tensor:
@@ -198,7 +243,9 @@ __all__ = [
     "cache_snapshots",
     "chunk_grad",
     "chunk_loss",
+    "config_with",
     "learned_head",
+    "learned_overrides",
     "load_session",
     "session_start",
     "task_loss",

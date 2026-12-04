@@ -369,10 +369,11 @@ History:
   - **No-GPS band on the validation days:** score 0.374, not in band; under-confident at 30-60 s (z 0.29-0.68, errors 0.2-0.6 m), 0.86-1.08 at 120-600 s, heading 1.46 at 600 s. Only 6 runs (5 at 300-600 s), so each RMS has ~30% sampling scatter; the 22-day band (88 runs) holds.
   - **Without the lateral constraint:** 11.6 / 59.9 and 14.2 / 112 m, fails all four checks (velocity runaway, then 474-544 good fixes locked out): the constraint stays essential.
   - **WP5 optimum (not adopted):** *worse* than the baseline on the validation days (all sensors 2.96 / 6.03 vs 2.82 / 5.55 m pooled; outages 3.00 / 6.83 vs 2.55 / 5.28 m; on 2013-02-23 cov95 0.81-0.84 and 26-33 s excursions, failing D1 / D22). The 14% training-day gain does not carry over; D29 (decided before this pass) is confirmed out of sample.
+- 2026-12-04 (afternoon): **Phase 3 accepted by the user (D30)** and closed. Baseline A (`baseline-a-v1`) is the reference for Phases 4–5. The user agreed the Phase 4 evaluation rule (learned changes judged on full replays of all 22 training days, including the GPS-failure days, then the validation days) and asked for the Phase 4 pilot to be re-based on `baseline-a-v1` (plans/PHASE_4_TRAINING.md section 1b).
 
 ## Summary
 
-**Phase 3 is complete** (4 December 2026), pending the user's acceptance. Report: [reports/phase3_baseline/README.md](../reports/phase3_baseline/README.md). Plan and decisions D1-D29: [PHASE_3_COMPLETION.md](./PHASE_3_COMPLETION.md). (The 15 November pilot summary is in the git history, tag `baseline-a-pilot`.)
+**Phase 3 is complete and accepted** (4 December 2026, D30). Report: [reports/phase3_baseline/README.md](../reports/phase3_baseline/README.md). Plan and decisions D1-D29: [PHASE_3_COMPLETION.md](./PHASE_3_COMPLETION.md). (The 15 November pilot summary is in the git history, tag `baseline-a-pilot`.)
 
 **Baseline A (`baseline-a-v1`)** = `configs/parameters.yaml` (frozen, D29): honest dead reckoning (consider directions, wheel-gate run limit, centred FOG-bias prior), the measured GPS error model with the 1.15 s delay and correlation-aware sigma per fix, no time-based GPS recovery and a 15 s settling time, start priors 0.1 m / 0.15 m/s; noise values physical, not tuned for accuracy.
 
@@ -386,4 +387,4 @@ History:
 
 **Tests:** 156 unit and 34 validation tests pass.
 
-**Next:** the user's acceptance, then Phase 4 planning.
+**Next:** Phase 4 planning ([PHASE_4_TRAINING.md](./PHASE_4_TRAINING.md) section 1b).

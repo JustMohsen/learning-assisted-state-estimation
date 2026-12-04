@@ -199,7 +199,7 @@ Existing detail to build on: [research/nclt-sensors-and-state.md](./research/ncl
 
 **Goal:** a correct, consistent, fairly tuned error-state Kalman filter using IMU, FOG, wheels and GPS. Everything later depends on this phase.
 
-**Detailed plan:** [plans/PHASE_3_BASELINE.md](./plans/PHASE_3_BASELINE.md). **Status: complete (4 December 2026), pending acceptance**: [completion plan](./plans/PHASE_3_COMPLETION.md) (WP0–WP7: consistency, GPS failures, FOG-bias observability, full-session re-tune, final evaluation); [report](./reports/phase3_baseline/README.md); frozen baseline tag `baseline-a-v1`. Wheel scale is fixed per session from a date trend and carried as a consider state (user decision, R6). The Phase 4 pilot used the earlier tag `baseline-a-pilot`.
+**Detailed plan:** [plans/PHASE_3_BASELINE.md](./plans/PHASE_3_BASELINE.md). **Status: complete and accepted (4 December 2026)**: [completion plan](./plans/PHASE_3_COMPLETION.md) (WP0–WP7: consistency, GPS failures, FOG-bias observability, full-session re-tune, final evaluation); [report](./reports/phase3_baseline/README.md); frozen baseline tag `baseline-a-v1`. Wheel scale is fixed per session from a date trend and carried as a consider state (user decision, R6). The first Phase 4 and 5 pilots used the earlier tag `baseline-a-pilot`; the Phase 4 pilot is re-based on `baseline-a-v1`.
 
 **Parts:**
 - Propagation: IMU and FOG fusion, midpoint integration, quaternion update, covariance prediction, Q discretisation.
@@ -236,7 +236,7 @@ Existing detail to build on: [research/estimator-mathematics.md](./research/esti
 
 **Goal:** prove that training through the filter works, before any network is involved.
 
-**Detailed plan:** [plans/PHASE_4_TRAINING.md](./plans/PHASE_4_TRAINING.md). **Status: in progress.** Pilot done (15 November 2026): training machinery verified, pilot B (3 learned noise levels) worse than A ([pilot report](./reports/phase4_pilot/LEARNINGS.md)). Training parameters: `training` section of `configs/parameters.yaml`.
+**Detailed plan:** [plans/PHASE_4_TRAINING.md](./plans/PHASE_4_TRAINING.md). **Status: planning (from 4 December 2026), against `baseline-a-v1`.** Pilot done (15 November 2026): training machinery verified, pilot B (3 learned noise levels) worse than A ([pilot report](./reports/phase4_pilot/LEARNINGS.md)); re-based on `baseline-a-v1` with the agreed evaluation rule (plan section 1b). Training parameters: `training` section of `configs/parameters.yaml`.
 
 **Parts:**
 - Truncated backpropagation over chunks, carrying state, P and (later) GRU memory across boundaries.

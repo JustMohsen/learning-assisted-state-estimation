@@ -29,6 +29,58 @@ Phase 3 decisions and findings that shape Phase 4:
 | GPS error model (R7a) | The 2 Gauss–Markov error states (2.53 m / 55 s + 1.44 m white) are much worse on real data (position median 6.5–9.0 m vs 3.0 m; heading 2.4–4.2° vs 1.8–1.9°) though they helped in simulation (NEES 19.7 → 1.9). Slow GPS-vs-dead-reckoning disagreements go to the GPS-error state (reached 14 m, 5.7σ) because dead reckoning is overconfident (unmodelled FOG bias drift, wheel-scale error). Not a code bug. A keeps white GPS (σ 5 m, 1 Hz); the error states stay in the layout, off by default. | Learn the GPS error states **only jointly with the dead-reckoning process noise** (slow group, D7). A learned short τ or small correlated σ means "white GPS". Report learned FOG bias noise and GPS noise together: B can trade one against the other for the same loss. |
 | State layout (pending) | Terrain-gradient option `nonholonomic.vertical_mode: grade` adds 2 states (∂h/∂N, ∂h/∂E; indices 19–20, `N_ERR` 19 → 21): the axle follows an estimated slope instead of flat ground. Default (off / level / grade) decided in Phase 3 R7b. | **Phase 4 code uses `N_ERR` and the state slices only, never hard-coded sizes.** Caches of warm-start states and covariances record the state layout in their provenance. If the grade states are on, B also learns their noise (see D1). |
 
+## 1b. Re-base on Baseline A v1 (4 December 2026)
+
+Phase 3 was accepted on 4 December 2026 (D30). **Baseline A is now `baseline-a-v1`** (`configs/parameters.yaml`; [Phase 3 report](../reports/phase3_baseline/README.md)). Where this section and section 1a differ, this section holds.
+
+**What changed in A since section 1a:**
+
+| Topic | Section 1a (15 November) | Baseline A v1 |
+|---|---|---|
+| GPS | white, σ 5 m (inflated, pilot learning L5) | measured error model (fast GM 2.55 m / 23 s, slow 1.39 m / 950 s, white 0.3 m) with correlation-aware σ per fix (D19), 1.15 s delay (D16), re-acquisition with 15 s settling, no time-based recovery (D23) |
+| FOG bias | prior 1e-4 rad/s | prior centred on the measured drift: mean 4.12e-5, σ 3.8e-5 rad/s (D7); random walk 1e-6 |
+| Dead-reckoning structure | — | heading and position consider directions (D8); wheel-gate run limit 0.25 s (D9) |
+| State layout | grade states pending | grade states on, `N_ERR` = 23 |
+| Start priors | 0.5 m, 0.3 m/s | 0.1 m, 0.15 m/s |
+| Accelerometer noise | 0.05 | 0.05, kept as a physical value (D29); the WP5 accuracy optimum (0.28) is left to this phase |
+| Consistency | position NEES ~45 | NEES 1.92, 95% coverage 0.945 on 22 training days; no-GPS band met at 10–600 s |
+
+**Consequences:**
+- A is now honest, so the innovation-likelihood term (D2, α > 0) no longer pulls toward a broken reference. The pilot's caution "A's NEES is already ~45" no longer applies.
+- The GPS quantity B can learn is a factor on the whole GPS error model (all three parts, so R and the gate). The pilot reports it as the model's single-fix σ (anchor 2.92 m per axis). The sigma `gnss.sigma_m` is unused with correlation-aware GPS.
+- Cost: one full A replay takes 8–17 min per session per process, and one full 22-day evaluation in both modes ~70 min on 10 workers.
+
+**Evaluation rule for learned changes (agreed 4 December 2026).** The WP5 accuracy optimum and the pilot both gained by trusting the measurements more. That broke on the GPS-failure days and on the validation days. So every learned configuration (B, later C) is judged like a Phase 3 finalist:
+1. **All 22 training days, full causal replays, GPS and injected-outage modes**, with A v1 as the reference:
+   - the objective J (D24) with the tuning rule: more than 1% better, and better on at least 75% of the days;
+   - D2: median and p95 at most 5% worse;
+   - the split-half stability check;
+   - **on every day, including the GPS-failure days** (e.g. 2012-01-15, 2012-03-17, 2012-03-25, 2012-12-01): the consistency checks D1 (NEES mean ≤ 4, cov95 ≥ 0.85), the no-GPS band (0.7–1.5 at 10–600 s), and D22 (excursions ≤ 60 s and ≤ 1%, at most 30 good fixes locked out).
+2. **Then the validation days** (D4) to confirm. Nothing is selected on them.
+3. **Test days stay untouched.**
+
+Selection during training (D6) uses full replays on training days. The 22-day check above is the gate for any result reported as "B beats A". The tooling is `scripts/wp5_finalists.py` (`run_finalist`, `report`), reused by `scripts/phase4_pilot.py`. A's 22-day runs are the WP5 `reference` finalist, which is v1.
+
+**Targets (agreed 4 December 2026):**
+- **Main: the pitch/vertical block.**
+  - The RTS check shows velocity, pitch, roll, the accelerometer biases and the terrain grade ~2× overconfident (z 1.5–2.4), while position and heading are honest.
+  - WP5's accuracy headroom sits here (~14% median, accelerometer noise ×5.6), but inflating the noise everywhere broke the GPS-failure days and the validation days.
+  - Goal: an honest block (z ≈ 1) and accuracy towards that headroom, with every check passing under the rule above.
+- **Secondary, in this order:**
+  1. Standstill creep: ~0.3 m/min without GPS.
+  2. An honest FOG bias without GPS (2013-02-23).
+  3. Compute.
+- GPS robustness on the failure days is a guard, not a target.
+- **First engineering step: learnable process noise** (open item O4). Implemented so that Phase 3 runs are unchanged, bit for bit, when nothing is learned.
+
+**Pilot re-based (4 December 2026).** Same method as the 15 November pilot (3 σ, 9 days, 30 s chunks, 40 steps), with two changes:
+- **New A:** `baseline-a-v1`.
+- **Evaluation by the rule above:**
+  - B is written into a configuration by `lase.training.pilot.config_with`. A unit test checks that this runs exactly like the training multipliers.
+  - A second test checks that the training loop matches `run_filter` bit for bit under the v1 configuration.
+
+Results: `reports/phase4_pilot/v1/`. The question it answers: does short-chunk training still drift toward overconfidence once A is honest?
+
 ## 2. Decisions (agreed with the user)
 
 ### D1. What B learns

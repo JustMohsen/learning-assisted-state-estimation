@@ -128,7 +128,7 @@
 
 Revision steps R0–R7 are tracked in [PHASE_3_WORKLOG.md](./PHASE_3_WORKLOG.md).
 
-## 5. Phase 3: the classical ESKF (complete, 4 December 2026; for your acceptance)
+## 5. Phase 3: the classical ESKF (complete and accepted, 4 December 2026)
 
 The November pilot (tag `baseline-a-pilot`) was accurate-ish but overconfident (position NEES 46 / 263 on the validation days) and failed GPS re-acquisition on 2013-02-23 (p95 66 m). The completion plan ([PHASE_3_COMPLETION.md](./PHASE_3_COMPLETION.md), WP0–WP7, decisions D1–D29) rebuilt the noise model structure first and tuned last. Full report: [reports/phase3_baseline/README.md](../reports/phase3_baseline/README.md).
 
@@ -149,11 +149,11 @@ The November pilot (tag `baseline-a-pilot`) was accurate-ish but overconfident (
 - **D10:** no zero-velocity updates.
 
 **For you:**
-1. **[needs you] Accept Phase 3** (Baseline A as the reference for Phases 4–5).
+1. ~~Accept Phase 3~~ **Accepted (4 December 2026):** Baseline A (`baseline-a-v1`) is the reference for Phases 4–5.
 2. **Phase 4 planning.** The report's section 5 lists the targets the learned part should address. The main one is the Segway's pitch dynamics: the filter is ~2× overconfident in velocity, pitch and accelerometer biases (RTS check), and a constant noise inflation that covers this buys ~14% on training days but breaks consistency on bad-GPS days.
 
 ## 6. Suggested order for the discussion
 
 1. ~~Phases 1–2: questions 1–5 and the two reports' headline tables.~~ Done; both accepted (section 4a).
 2. ~~Phase 3: questions 7, 9–12.~~ Resolved in the completion work (section 5).
-3. Phase 3 acceptance, then plan Phase 4 together.
+3. ~~Phase 3 acceptance~~ (accepted 4 December 2026), then plan Phase 4 together: [PHASE_4_TRAINING.md](./PHASE_4_TRAINING.md) section 1b.

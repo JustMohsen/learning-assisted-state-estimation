@@ -8,9 +8,9 @@ import torch
 from lase.filter.learned import HeadOutputs
 from lase.filter.params import FilterConfig, FilterParams
 from lase.filter.runner import initial_condition_from_reference, initial_state, run_filter
-from lase.parameters import Parameters
+from lase.parameters import Parameters, load_parameters
 from lase.training.loop import LoopBook, Snapshot, run_segment
-from lase.training.pilot import Session, chunk_loss
+from lase.training.pilot import Session, chunk_loss, config_with, learned_head
 from tests.unit.test_runner import _clean_streams, _gross_after_outage
 from tests.unit.test_sim_sensors import T0
 
@@ -106,6 +106,39 @@ def test_gradient_matches_finite_differences(setup, through_burn_in: bool) -> No
             lm, _ = chunk_loss(sess, start, x0 - e, p, burn_delta=burn)
         fd = float(lp - lm) / (2 * eps)
         assert float(d.grad[i]) == pytest.approx(fd, rel=1e-4, abs=1e-9), i
+
+
+def test_matches_run_filter_with_the_baseline_configuration(setup) -> None:  # type: ignore[no-untyped-def]
+    """Baseline A v1 (configs/parameters.yaml): grade states, correlation-aware GPS with
+    delay and re-acquisition, consider states, the wheel gate rule."""
+    streams, _ref, _cfg, _params, ic, _start = setup
+    _s, _r, cal = _clean_streams(1.0)
+    cfg = load_parameters().filter
+    params = replace(FilterParams.build(cal, cfg), wheel_scale=1.0)
+    st, P = initial_state(ic, streams, params, cfg)
+    t_end = T0 + 60_000_000
+    ref_run = run_filter(streams, ic, cfg, params, t_end_us=t_end)
+    seg = run_segment(
+        streams, cfg, params, Snapshot(ic.t_us, st, P, LoopBook(ic.t_us)), t_end, _neutral
+    )
+    for k in FIELDS:
+        assert torch.equal(getattr(seg.state, k), getattr(ref_run.final_state, k)), k
+    assert torch.equal(seg.P, ref_run.final_P)
+
+
+@pytest.mark.parametrize("corr_sigma", [False, True])
+def test_config_with_runs_like_the_learned_head(setup, corr_sigma: bool) -> None:  # type: ignore[no-untyped-def]
+    """Evaluation (learned sigmas in the configuration) equals training (multipliers)."""
+    streams, _ref, cfg, params, _ic, start = setup
+    cfg = cfg.model_copy(update={"gnss": cfg.gnss.model_copy(update={"corr_sigma": corr_sigma})})
+    delta = [0.3, -0.4, 0.25]
+    t_end = T0 + 60_000_000
+    head = learned_head(torch.tensor(delta, dtype=torch.float64))
+    a = run_segment(streams, cfg, params, start, t_end, lambda t, k: head)
+    b = run_segment(streams, config_with(cfg, delta), params, start, t_end, _neutral)
+    for k in FIELDS:
+        torch.testing.assert_close(getattr(b.state, k), getattr(a.state, k), rtol=1e-9, atol=1e-12)
+    torch.testing.assert_close(b.P, a.P, rtol=1e-9, atol=1e-15)
 
 
 def test_course_update_is_refused_by_the_training_loop(setup) -> None:  # type: ignore[no-untyped-def]

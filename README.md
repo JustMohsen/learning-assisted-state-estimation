@@ -2,7 +2,7 @@
 
 A physics-based Kalman filter for ground-robot navigation, with a small causal neural network (GRU) that adapts the filter's normally hand-tuned parts to the current situation. The network is trained end to end through the filter.
 
-**Current phase:** Phases 1 (data foundation) and 2 (simulator + evaluation harness) complete and accepted. Phase 3 (the classical baseline filter) **complete** (4 December 2026), pending acceptance: an error-state Kalman filter that is accurate and honest about its uncertainty (22 training days: median 2.8 m, position NEES 1.9; validation days: every consistency and GPS-robustness check passes), tag `baseline-a-v1` ([report](./reports/phase3_baseline/README.md), [completion plan](./plans/PHASE_3_COMPLETION.md), [review notes](./plans/REVIEW_PHASES.md)). Phases 4–5 have pilots only (on the earlier `baseline-a-pilot`; [Phase 4 pilot](./reports/phase4_pilot/LEARNINGS.md)); Phase 4 planning is next.
+**Current phase:** Phases 1 (data foundation) and 2 (simulator + evaluation harness) complete and accepted. Phase 3 (the classical baseline filter) **complete and accepted** (4 December 2026): an error-state Kalman filter that is accurate and honest about its uncertainty (22 training days: median 2.8 m, position NEES 1.9; validation days: every consistency and GPS-robustness check passes), tag `baseline-a-v1` ([report](./reports/phase3_baseline/README.md), [completion plan](./plans/PHASE_3_COMPLETION.md), [review notes](./plans/REVIEW_PHASES.md)). Phase 4 (learned constants, method B) is in planning; its pilot is being re-run against `baseline-a-v1` ([Phase 4 pilot](./reports/phase4_pilot/LEARNINGS.md), [plan](./plans/PHASE_4_TRAINING.md)). Phase 5 has a pilot only.
 
 ## In one minute
 
