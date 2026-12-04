@@ -133,15 +133,28 @@ class WheelStats:
 
     moving_min: float = 0.0
     resid: list[F64] = field(default_factory=list)
+    resid_no_rocking: list[F64] = field(default_factory=list)  # encoder pitch-rate term removed
     events: list[tuple[float, float]] = field(
         default_factory=list
     )  # (duration s, mean |resid| / speed)
 
 
 def accumulate_wheels(
-    stats: WheelStats, streams: SensorStreams, ref: Reference, scale: float
+    stats: WheelStats,
+    streams: SensorStreams,
+    ref: Reference,
+    scale: float,
+    pitch_coef_m: float = 0.0,
+    C_bs: F64 | None = None,
 ) -> None:
-    """Per-sample residual of the mean wheel speed vs scale x reference forward speed."""
+    """Per-sample residual of the mean wheel speed vs scale x reference forward speed.
+
+    With ``pitch_coef_m`` and the IMU-to-body rotation ``C_bs``, a second residual removes the
+    encoder pitch-rate term (``pitch_coef_m`` x body pitch rate from the gyro; Phase 3 review
+    R2): the encoders count wheel rotation relative to the chassis, so chassis rocking is part
+    of the raw residual. The simulator models that term on its own (WP6), so its wheel noise
+    is fitted to the residual without it.
+    """
     w = streams.wheels
     t = w.t_us
     v_ref, ok = ref.forward_speed(t, half_window_us=50_000)
@@ -152,6 +165,11 @@ def accumulate_wheels(
         return
     stats.moving_min += float(moving.sum() / (len(t) / ((t[-1] - t[0]) * 1e-6)) / 60)
     stats.resid.append(res[moving])
+    if pitch_coef_m and C_bs is not None:
+        q_imu = streams.imu.gyr @ np.asarray(C_bs).T  # body-frame rates
+        q = interp_at(streams.imu.t_us, q_imu[:, 1], t)
+        res_nr = res - pitch_coef_m * q
+        stats.resid_no_rocking.append(res_nr[moving & np.isfinite(res_nr)])
     # slip-like excursions: |residual| (smoothed ~0.25 s) > 0.3 m/s for >= 0.5 s while moving
     k = 10
     sm = np.convolve(np.where(moving, res, 0.0), np.ones(k) / k, mode="same")

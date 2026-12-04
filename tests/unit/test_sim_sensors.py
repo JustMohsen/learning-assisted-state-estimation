@@ -184,6 +184,52 @@ def test_gps_outages_removed_and_clean_position(traj) -> None:  # type: ignore[n
     np.testing.assert_allclose(g.error_ned, 0, atol=1e-9)
 
 
+@pytest.mark.parametrize("latency_s", [0.0, 1.15])
+def test_simulated_gps_delay_matches_the_filters_gps_model(traj, latency_s) -> None:  # type: ignore[no-untyped-def]
+    """The simulator and the filter must share one GPS timing model (WP2.1, D16): a fix
+    stamped t describes the antenna at t - latency, which the filter predicts as
+    p_ant(t) - latency * v. On the test circle (1 m/s, 10 m radius) the first-order model
+    leaves the curvature term a tau^2 / 2 (0.07 m at 1.15 s); without the delay model the
+    fix would be ~1.15 m off."""
+    import torch
+
+    from lase.data.geodesy import LocalProjection
+    from lase.filter.params import FilterConfig, FilterParams
+    from lase.filter.so3 import matrix_to_quat
+    from lase.filter.state import NavState
+    from lase.filter.updates import gnss_prediction
+
+    cal = load_calibration()
+    t = T0 + np.arange(30_000_000, 90_000_000, 1_000_000, dtype=np.int64)
+    err = GpsErrors(white_sigma_m=0, gm_sigma_m=0, mode2_frac=0, latency_s=latency_s)
+    g = simulate_gps(traj, t, cal, err, np.random.default_rng(0))
+    fix = LocalProjection.from_config(cal.local_frame).to_local(g.lat, g.lon, g.alt)[:, :2]
+
+    params = FilterParams.build(load_calibration(), FilterConfig())
+    st = traj.at(g.t_us)
+    lever = np.asarray(params.l_imu, dtype=np.float64)
+    v_imu = st.v_w + np.einsum("qij,qj->qi", st.C_wb, np.cross(st.omega_b, lever))
+    p_imu = st.p_w + np.einsum("qij,j->qi", st.C_wb, lever)
+    n, D = len(g.t_us), torch.float64
+    x = NavState(
+        torch.tensor(p_imu, dtype=D),
+        torch.tensor(v_imu, dtype=D),
+        matrix_to_quat(torch.tensor(st.C_wb, dtype=D)),
+        torch.zeros(n, 3, dtype=D),
+        torch.zeros(n, 3, dtype=D),
+        torch.zeros(n, 1, dtype=D),
+        torch.ones(n, 1, dtype=D),
+        torch.zeros(n, 4, dtype=D),
+        torch.zeros(n, 2, dtype=D),
+    )
+    pred = gnss_prediction(x, params, latency_s).numpy()
+    miss = np.linalg.norm(fix - pred, axis=1)
+    assert miss.max() < 0.1
+    if latency_s:
+        ignored = np.linalg.norm(fix - gnss_prediction(x, params, 0.0).numpy(), axis=1)
+        assert ignored.min() > 1.0
+
+
 def test_random_walk_statistics() -> None:
     t = np.arange(0, 100_000_001, 10_000, dtype=np.int64)  # 100 s
     rng = np.random.default_rng(0)

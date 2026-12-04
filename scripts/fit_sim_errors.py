@@ -1,6 +1,11 @@
-"""Fit simulator error models to real training-day data and write configs/sim/realistic.yaml.
+"""Fit simulator error models to real training-day data (for configs/sim/realistic.yaml).
 
-uv run python scripts/fit_sim_errors.py
+uv run python scripts/fit_sim_errors.py                # -> reports/phase2_eval/sim_fit.json
+uv run python scripts/fit_sim_errors.py --wheels-only  # -> reports/phase3_baseline/sim_fit_wheels.json
+
+The wheel residuals are reported with and without the encoder pitch-rate term
+(``filter.wheel.encoder_pitch_coef_m`` x body pitch rate; WP6): the simulator models that term
+on its own, so its wheel noise follows the residual without it.
 """
 
 from __future__ import annotations
@@ -24,15 +29,48 @@ from lase.sim.fit import (
 from lase.utils.paths import repo_root
 
 
+def _robust_std(x: np.ndarray) -> float:
+    return float(1.4826 * np.median(np.abs(x - np.median(x))))
+
+
+def wheels_only(cal, scale: float, coef: float) -> int:  # type: ignore[no-untyped-def]
+    ws = WheelStats()
+    for d in load_split().dates(Split.TRAIN):
+        s, ref = load_inputs(d), load_reference_for(d)
+        accumulate_wheels(ws, s, ref, scale, coef, cal.sensors.imu.C_bs)
+        print(d, flush=True)
+    raw, nr = np.concatenate(ws.resid), np.concatenate(ws.resid_no_rocking)
+    out = {
+        "moving_minutes": ws.moving_min,
+        "encoder_pitch_coef_m": coef,
+        "mean_speed_residual_robust_std_mps": _robust_std(raw),
+        "mean_speed_residual_robust_std_no_rocking_mps": _robust_std(nr),
+        "mean_speed_residual_std_mps": float(raw.std()),
+        "mean_speed_residual_std_no_rocking_mps": float(nr.std()),
+        # the mean of two independent wheels has sigma / sqrt(2)
+        "per_wheel_noise_mps": float(np.sqrt(2) * _robust_std(nr)),
+        "per_wheel_noise_with_rocking_mps": float(np.sqrt(2) * _robust_std(raw)),
+    }
+    path = repo_root() / "reports" / "phase3_baseline" / "sim_fit_wheels.json"
+    path.write_text(json.dumps(out, indent=1) + "\n")
+    print(json.dumps(out, indent=1))
+    return 0
+
+
 def main() -> int:
+    from lase.parameters import load_parameters
+
     cal = load_calibration()
     scale = cal.wheels.speed_scale or 1.0
+    coef = load_parameters().filter.wheel.encoder_pitch_coef_m
+    if "--wheels-only" in sys.argv[1:]:
+        return wheels_only(cal, scale, coef)
     gs, ws = GpsStats(), WheelStats()
     rest_a, rest_g = [], []
     for d in load_split().dates(Split.TRAIN):
         s, ref = load_inputs(d), load_reference_for(d)
         accumulate_gps(gs, s, ref, cal)
-        accumulate_wheels(ws, s, ref, scale)
+        accumulate_wheels(ws, s, ref, scale, coef, cal.sensors.imu.C_bs)
         a, g, n = at_rest_imu_std(s)
         if n:
             rest_a.append(a)
@@ -88,6 +126,7 @@ def main() -> int:
             "residual_std_mps": float(res.std()),
             "residual_robust_std_mps": float(mad),
             "residual_mean_mps": float(res.mean()),
+            "residual_robust_std_no_rocking_mps": _robust_std(np.concatenate(ws.resid_no_rocking)),
             "excursion_rate_per_moving_min": len(ev) / ws.moving_min,
             "excursion_duration_s_median_p90": [
                 float(np.median(ev[:, 0])),

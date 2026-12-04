@@ -1,0 +1,10 @@
+{
+ "moving_minutes": 1691.707438089565,
+ "encoder_pitch_coef_m": 0.24,
+ "mean_speed_residual_robust_std_mps": 0.03523290897133086,
+ "mean_speed_residual_robust_std_no_rocking_mps": 0.04029073721279328,
+ "mean_speed_residual_std_mps": 0.058836006147665924,
+ "mean_speed_residual_std_no_rocking_mps": 0.062135209182066144,
+ "per_wheel_noise_mps": 0.05697970700434262,
+ "per_wheel_noise_with_rocking_mps": 0.049826857709112805
+}

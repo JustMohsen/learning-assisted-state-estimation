@@ -61,6 +61,7 @@ class GpsErrors(Config):
 
     white_sigma_m: float = 1.5
     white_tau_s: float = 0.0  # 0: white per fix; > 0: fast Gauss-Markov with this time constant
+    latency_s: float = 0.0  # reporting delay: a fix stamped t describes the antenna at t - latency
     gm_sigma_m: float = 2.5  # first-order Gauss-Markov (correlated) error, per axis
     gm_tau_s: float = 60.0
     vertical_factor: float = 1.5

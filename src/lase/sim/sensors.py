@@ -250,7 +250,10 @@ def simulate_gps(
         int(t_us[0]), int(t_us[-1]), err.outage_rate_per_hour / 3600.0, err.outage_duration_s, rng
     )
     t = t_us[~in_spans(t_us, outages)]
-    st = traj.at(t)
+    lat_us = round(err.latency_s * 1e6)
+    if lat_us:  # a fix stamped t describes the antenna at t - latency (WP2.1: 1.15 s)
+        t = t[t - lat_us >= t_us[0]]
+    st = traj.at(t - lat_us)
     p_ant = st.p_w + np.einsum("qij,j->qi", st.C_wb, cal.sensors.gps.l_b)
     n = len(t)
     vf = np.array([1.0, 1.0, err.vertical_factor])

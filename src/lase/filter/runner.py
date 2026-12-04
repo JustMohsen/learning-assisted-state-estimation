@@ -16,6 +16,7 @@ import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Protocol
 
 import numpy as np
 import torch
@@ -103,6 +104,14 @@ class RunResult:
 
 
 LearnedFn = Callable[[int, SensorId], HeadOutputs]
+
+
+class StepRecorder(Protocol):
+    """Receives every propagation step of :func:`run_filter` (e.g. an RTS smoother)."""
+
+    def on_step(
+        self, t_a: int, t_b: int, x_a: NavState, P_a: Tensor, x_b: NavState, P_b: Tensor, F: Tensor
+    ) -> None: ...
 
 
 def heading_change_since(
@@ -222,8 +231,14 @@ def run_filter(
     params: FilterParams,
     t_end_us: int | None = None,
     learned_fn: LearnedFn | None = None,
+    recorder: StepRecorder | None = None,
 ) -> RunResult:
-    """Run the filter from ``ic.t_us`` to ``t_end_us`` (default: end of the IMU stream)."""
+    """Run the filter from ``ic.t_us`` to ``t_end_us`` (default: end of the IMU stream).
+
+    ``recorder`` (optional, e.g. the RTS smoother of ``lase.filter.smoother``) receives every
+    propagation step: start and end time, the posterior before it, the prior after it and the
+    transition F. It never changes the run.
+    """
     t_start = time.perf_counter()
     state, P = initial_state(ic, streams, params, cfg)
     neutral = HeadOutputs.neutral(1)
@@ -475,7 +490,12 @@ def run_filter(
                     fog_dangle=torch.tensor([(fb - fa) if fog_ok else 0.0], dtype=D),  # type: ignore[operator]
                     fog_valid=torch.tensor([1.0 if fog_ok else 0.0], dtype=D),
                 )
-                state, P, _ = propagate(state, P, iv, params, cfg.noise, learned(b, SensorId.IMU))
+                st_a, P_a = state, P
+                state, P, prop = propagate(
+                    state, P, iv, params, cfg.noise, learned(b, SensorId.IMU)
+                )
+                if recorder is not None:
+                    recorder.on_step(a, b, st_a, P_a, state, P, prop.F)
                 omega = body_rate(gb, state)
             for tp, sp, rp in pending:
                 if tp == b and b < t:
@@ -540,4 +560,11 @@ def run_filter(
     )
 
 
-__all__ = ["I64", "InitialCondition", "RunResult", "initial_condition_from_reference", "run_filter"]
+__all__ = [
+    "I64",
+    "InitialCondition",
+    "RunResult",
+    "StepRecorder",
+    "initial_condition_from_reference",
+    "run_filter",
+]

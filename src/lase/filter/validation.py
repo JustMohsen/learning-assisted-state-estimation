@@ -19,7 +19,7 @@ from lase.filter.propagation import ImuInterval, boxminus, propagate
 from lase.filter.runner import initial_condition_from_reference, run_filter
 from lase.filter.so3 import matrix_to_quat, so3_exp
 from lase.filter.state import N_ERR, NavState
-from lase.sim.config import load_scenario
+from lase.sim.config import SimConfig, load_scenario
 from lase.sim.simulate import simulate_session
 
 D = torch.float64
@@ -98,22 +98,28 @@ def monte_carlo_propagation(
     return MonteCarloCheck(n_runs, duration_s, err.var(0) / pred)
 
 
+def match_scenario(cfg: FilterConfig, sim_cfg: SimConfig) -> FilterConfig:
+    """``cfg`` with the scenario's structural sensor facts: the wheel-encoder pitch-rate
+    coefficient and the GPS reporting delay. Like the lever arms, these describe how the
+    sensors report (measured once, not tuned), so the filter's models follow the simulated
+    sensors; everything else (noise levels, gates, priors) stays as configured."""
+    wheel = cfg.wheel.model_copy(
+        update={"encoder_pitch_coef_m": sim_cfg.wheels.encoder_pitch_coef_m}
+    )
+    gnss = cfg.gnss.model_copy(update={"latency_s": sim_cfg.gps.latency_s})
+    return cfg.model_copy(update={"wheel": wheel, "gnss": gnss})
+
+
 def run_sim_scenario(
     scenario: str, date: dt.date = dt.date(2013, 1, 10), cfg: FilterConfig | None = None
 ) -> dict[str, Any]:
-    """Run the baseline on a simulated session and return accuracy/consistency/bias results.
+    """Run a filter configuration on a simulated session; accuracy, consistency, biases.
 
-    Default filter: the ``FilterConfig`` class defaults, with the wheel-encoder pitch-rate
-    coefficient of the scenario (the encoder model is structural knowledge, like the lever
-    arms, so the filter's wheel model matches the simulated encoders).
+    Default filter: the ``FilterConfig`` class defaults. Either way the scenario's structural
+    sensor facts replace the configuration's (:func:`match_scenario`).
     """
     sim_cfg = load_scenario(scenario)
-    if cfg is None:
-        base = FilterConfig()
-        wheel = base.wheel.model_copy(
-            update={"encoder_pitch_coef_m": sim_cfg.wheels.encoder_pitch_coef_m}
-        )
-        cfg = base.model_copy(update={"wheel": wheel})
+    cfg = match_scenario(cfg if cfg is not None else FilterConfig(), sim_cfg)
     run = simulate_session(date, sim_cfg)
     params = replace(
         FilterParams.build(load_calibration(), cfg), wheel_scale=run.truth.wheel_speed_scale

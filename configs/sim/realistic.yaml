@@ -7,6 +7,7 @@ trajectory:
   lowpass_hz: 1.0        # position/roll/pitch: best match to real accelerometer content
   lowpass_yaw_hz: 5.0    # yaw: best match to real yaw-rate content
 gps:
+  latency_s: 1.15         # reporting delay: a fix describes the antenna 1.15 s earlier (measured, WP2.1; D16)
   white_sigma_m: 1.44
   white_tau_s: 1.0        # fitted at 1 Hz; correlated within ~1 s at 7 Hz (fewer threshold crossings)
   gm_sigma_m: 2.53

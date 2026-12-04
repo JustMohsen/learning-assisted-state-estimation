@@ -1,0 +1,26 @@
+# Stationary-period check (WP6, D10)
+
+8 sessions, 41 stops (>= 20 s at < 0.05 m/s, trimmed 2 s), 25 min in total.
+
+| mode | quantity | median | p90 | max |
+|---|---|---|---|---|
+| gps | speed_rms_mps | 0.02504 | 0.03403 | 0.07477 |
+| gps | speed_max_mps | 0.08291 | 0.1155 | 0.279 |
+| gps | speed_sigma_mps | 0.08631 | 0.1001 | 0.1029 |
+| gps | disp_est_m | 0.2974 | 0.738 | 5.498 |
+| gps | disp_ref_m | 0.01493 | 0.06349 | 0.2247 |
+| gps | path_est_m | 0.6217 | 1.114 | 3.415 |
+| gps | dheading_err_deg (abs) | 0.06252 | 0.4443 | 32.71 |
+| gps | heading_drift_degph (abs) | 9.974 | 29.02 | 6768 |
+| gps | z_heading (abs) | 0.4588 | 1.019 | 125.8 |
+| nogps | speed_rms_mps | 0.02489 | 0.03463 | 0.0733 |
+| nogps | speed_max_mps | 0.08291 | 0.1153 | 0.2756 |
+| nogps | speed_sigma_mps | 0.08648 | 0.1001 | 0.1029 |
+| nogps | disp_est_m | 0.197 | 0.5906 | 1.532 |
+| nogps | disp_ref_m | 0.01493 | 0.06349 | 0.2247 |
+| nogps | path_est_m | 0.6034 | 1.129 | 3.415 |
+| nogps | dheading_err_deg (abs) | 0.06586 | 0.1916 | 32.68 |
+| nogps | heading_drift_degph (abs) | 8.862 | 14.58 | 6761 |
+| nogps | z_heading (abs) | 0.09513 | 0.8047 | 22.54 |
+
+Heading change at stops without GPS: RMS z = 3.54 (1 = the claimed heading uncertainty explains it).
