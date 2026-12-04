@@ -1,0 +1,54 @@
+2026-12-03 13:18:22 runner started (pid 31703): workers 5, priority background, grace 10 min
+2026-12-03 13:18:22 waiting for the batch in progress (pid 31480)
+2026-12-03 15:26:06 batch 01 finished
+2026-12-03 15:36:07 no decision within 10 min: continue
+2026-12-03 15:36:07 batch 02 started: workers 5, priority background
+2026-12-03 17:28:19 batch 02 finished
+2026-12-03 17:28:19 decision after batch 02: continue
+2026-12-03 17:28:19 batch 03 started: workers 5, priority background
+2026-12-03 21:12:47 batch 03 finished
+2026-12-03 21:12:47 decision after batch 03: continue
+2026-12-03 21:12:47 batch 04 started: workers 5, priority background
+2026-12-04 00:17:56 batch 04 finished
+2026-12-04 00:17:56 decision after batch 04: stop
+2026-12-04 00:18:05 runner started (pid 47565): workers 10, priority normal, grace 0 min
+2026-12-04 00:18:05 batch 04 finished
+2026-12-04 00:18:05 no decision within 0 min: continue
+2026-12-04 00:18:05 batch 05 started: workers 10, priority normal
+2026-12-04 00:32:52 batch 05 finished
+2026-12-04 00:32:52 no decision within 0 min: continue
+2026-12-04 00:32:52 batch 06 started: workers 10, priority normal
+2026-12-04 01:07:04 batch 06 finished
+2026-12-04 01:07:04 no decision within 0 min: continue
+2026-12-04 01:07:04 batch 07 started: workers 10, priority normal
+2026-12-04 01:43:01 batch 07 finished
+2026-12-04 01:43:01 no decision within 0 min: continue
+2026-12-04 01:43:01 batch 08 started: workers 10, priority normal
+2026-12-04 01:56:48 batch 08 finished
+2026-12-04 01:56:48 no decision within 0 min: continue
+2026-12-04 01:56:48 batch 09 started: workers 10, priority normal
+2026-12-04 02:09:54 batch 09 finished
+2026-12-04 02:09:54 no decision within 0 min: continue
+2026-12-04 02:09:54 batch 10 started: workers 10, priority normal
+2026-12-04 02:35:38 batch 10 finished
+2026-12-04 02:35:38 no decision within 0 min: continue
+2026-12-04 02:35:38 batch 11 started: workers 10, priority normal
+2026-12-04 03:01:03 batch 11 finished
+2026-12-04 03:01:03 no decision within 0 min: continue
+2026-12-04 03:01:03 batch 12 started: workers 10, priority normal
+2026-12-04 03:26:08 batch 12 finished
+2026-12-04 03:26:08 no decision within 0 min: continue
+2026-12-04 03:26:08 batch 13 started: workers 10, priority normal
+2026-12-04 03:51:20 batch 13 finished
+2026-12-04 03:51:20 no decision within 0 min: continue
+2026-12-04 03:51:20 batch 14 started: workers 10, priority normal
+2026-12-04 04:16:38 batch 14 finished
+2026-12-04 04:16:38 no decision within 0 min: continue
+2026-12-04 04:16:38 batch 15 started: workers 10, priority normal
+2026-12-04 04:41:56 batch 15 finished
+2026-12-04 04:41:56 no decision within 0 min: continue
+2026-12-04 04:41:56 batch 16 started: workers 10, priority normal
+2026-12-04 05:07:22 batch 16 finished
+2026-12-04 05:07:22 no decision within 0 min: continue
+2026-12-04 05:07:22 batch 17 started: workers 10, priority normal
+2026-12-04 05:20:45 batch 17 finished; the search is done

@@ -1,0 +1,24 @@
+# 2026-12-04 02:35:38 '<repo>/.venv/bin/python' '<repo>/scripts/wp5_search.py' --out '<repo>/reports/phase3_baseline/wp5' --workers 10 --max-batches 1
+02:35 priors: pos0.1_vel0.15
+02:35 stage s1: base s0-reference
+02:35 stage s2: base s0-reference
+02:35 stage s3: base s2-gps_sigma-x0.7
+02:35 stage s4: base s2-gps_sigma-x0.7
+02:35 running ['s4-acc_bias_rw-x0.5', 's4-acc_bias_rw-x2']
+[   462 s] 1/16 done: s4-acc_bias_rw-x0.5 2012-04-29 outages (459 s)
+[   790 s] 2/16 done: s4-acc_bias_rw-x2 2012-02-04 outages (786 s)
+[   794 s] 3/16 done: s4-acc_bias_rw-x0.5 2012-02-04 outages (790 s)
+[   860 s] 4/16 done: s4-acc_bias_rw-x0.5 2012-11-17 outages (856 s)
+[   908 s] 5/16 done: s4-acc_bias_rw-x0.5 2012-08-04 outages (905 s)
+[   932 s] 6/16 done: s4-acc_bias_rw-x0.5 2012-02-18 outages (928 s)
+[   939 s] 7/16 done: s4-acc_bias_rw-x2 2012-01-08 outages (935 s)
+[   973 s] 8/16 done: s4-acc_bias_rw-x0.5 2012-10-28 outages (969 s)
+[   982 s] 9/16 done: s4-acc_bias_rw-x0.5 2012-01-08 outages (979 s)
+[   983 s] 10/16 done: s4-acc_bias_rw-x0.5 2012-02-19 outages (979 s)
+[  1188 s] 11/16 done: s4-acc_bias_rw-x2 2012-04-29 outages (393 s)
+[  1247 s] 12/16 done: s4-acc_bias_rw-x2 2012-02-18 outages (783 s)
+[  1455 s] 13/16 done: s4-acc_bias_rw-x2 2012-02-19 outages (664 s)
+[  1469 s] 14/16 done: s4-acc_bias_rw-x2 2012-08-04 outages (608 s)
+[  1506 s] 15/16 done: s4-acc_bias_rw-x2 2012-11-17 outages (573 s)
+[  1523 s] 16/16 done: s4-acc_bias_rw-x2 2012-10-28 outages (614 s)
+03:01 paused after 1 new batch(es) (--max-batches). Next: scorecard runs ['s4-gyr_bias_rw-x0.5', 's4-gyr_bias_rw-x2'] (16 sessions)

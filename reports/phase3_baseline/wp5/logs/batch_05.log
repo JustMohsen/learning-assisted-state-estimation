@@ -1,0 +1,15 @@
+# 2026-12-04 00:18:05 '<repo>/.venv/bin/python' '<repo>/scripts/wp5_search.py' --out '<repo>/reports/phase3_baseline/wp5' --workers 10 --max-batches 1
+00:18 priors: pos0.1_vel0.15
+00:18 stage s1: base s0-reference
+00:18 stage s2: base s0-reference
+00:18 running ['s2-gps_sigma-x0.49']
+[   411 s] 1/8 done: s2-gps_sigma-x0.49 2012-04-29 outages (408 s)
+[   740 s] 2/8 done: s2-gps_sigma-x0.49 2012-02-04 outages (736 s)
+[   821 s] 3/8 done: s2-gps_sigma-x0.49 2012-11-17 outages (817 s)
+[   839 s] 4/8 done: s2-gps_sigma-x0.49 2012-02-18 outages (835 s)
+[   855 s] 5/8 done: s2-gps_sigma-x0.49 2012-08-04 outages (851 s)
+[   869 s] 6/8 done: s2-gps_sigma-x0.49 2012-01-08 outages (866 s)
+[   875 s] 7/8 done: s2-gps_sigma-x0.49 2012-02-19 outages (872 s)
+[   885 s] 8/8 done: s2-gps_sigma-x0.49 2012-10-28 outages (881 s)
+00:32 stage s3: base s2-gps_sigma-x0.7
+00:32 paused after 1 new batch(es) (--max-batches). Next: scorecard runs ['s3-gps_gate-0.99', 's3-gps_gate-0.9999'] (16 sessions)

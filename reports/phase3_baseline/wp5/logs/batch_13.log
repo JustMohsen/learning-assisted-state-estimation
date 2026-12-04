@@ -1,0 +1,25 @@
+# 2026-12-04 03:26:08 '<repo>/.venv/bin/python' '<repo>/scripts/wp5_search.py' --out '<repo>/reports/phase3_baseline/wp5' --workers 10 --max-batches 1
+03:26 priors: pos0.1_vel0.15
+03:26 stage s1: base s0-reference
+03:26 stage s2: base s0-reference
+03:26 stage s3: base s2-gps_sigma-x0.7
+03:26 stage s4: base s2-gps_sigma-x0.7
+03:26 stage s5: base s4-acc_noise-x4
+03:26 running ['s5-lateral_sigma-x0.5', 's5-lateral_sigma-x2']
+[   474 s] 1/16 done: s5-lateral_sigma-x0.5 2012-04-29 outages (471 s)
+[   800 s] 2/16 done: s5-lateral_sigma-x0.5 2012-02-04 outages (796 s)
+[   804 s] 3/16 done: s5-lateral_sigma-x2 2012-02-04 outages (800 s)
+[   871 s] 4/16 done: s5-lateral_sigma-x0.5 2012-11-17 outages (867 s)
+[   885 s] 5/16 done: s5-lateral_sigma-x0.5 2012-02-18 outages (881 s)
+[   914 s] 6/16 done: s5-lateral_sigma-x0.5 2012-08-04 outages (910 s)
+[   931 s] 7/16 done: s5-lateral_sigma-x0.5 2012-01-08 outages (927 s)
+[   953 s] 8/16 done: s5-lateral_sigma-x2 2012-01-08 outages (949 s)
+[   954 s] 9/16 done: s5-lateral_sigma-x0.5 2012-02-19 outages (950 s)
+[   970 s] 10/16 done: s5-lateral_sigma-x0.5 2012-10-28 outages (966 s)
+[  1196 s] 11/16 done: s5-lateral_sigma-x2 2012-04-29 outages (391 s)
+[  1264 s] 12/16 done: s5-lateral_sigma-x2 2012-02-18 outages (788 s)
+[  1462 s] 13/16 done: s5-lateral_sigma-x2 2012-02-19 outages (661 s)
+[  1476 s] 14/16 done: s5-lateral_sigma-x2 2012-08-04 outages (603 s)
+[  1484 s] 15/16 done: s5-lateral_sigma-x2 2012-11-17 outages (568 s)
+[  1509 s] 16/16 done: s5-lateral_sigma-x2 2012-10-28 outages (623 s)
+03:51 paused after 1 new batch(es) (--max-batches). Next: scorecard runs ['s5-wheel_sigma-x0.5', 's5-wheel_sigma-x2'] (16 sessions)

@@ -13,7 +13,7 @@ filter:
   name: eskf-baseline                # label used in reports
 
   noise:                             # continuous-time process noise (propagation)
-    acc_noise_density: 0.05          # m/s^2/sqrt(Hz) accelerometer white noise incl. Segway vibration [tuned; flat optimum 0.05-0.2]
+    acc_noise_density: 0.05          # m/s^2/sqrt(Hz) accelerometer white noise plus unmodelled motion (Segway balancing, 50 Hz sampling) [tuned, Phase 3 (flat optimum 0.05-0.2); kept, not tuned for accuracy (user decision D29, 4 Dec): sensor white noise at rest measured 2-5e-4; WP5's accuracy optimum 0.28 is left to Phase 4]
     gyr_noise_density: 0.002         # rad/s/sqrt(Hz) MEMS gyro white noise [design, pessimistic vs datasheet]
     fog_angle_random_walk: 2.0e-5    # rad/sqrt(s) FOG noise; KVH DSP-3000 ARW 0.0667 deg/sqrt(h) [datasheet]
     acc_bias_rw: 1.0e-4              # m/s^2/sqrt(s) accelerometer bias random walk [design]
@@ -22,8 +22,8 @@ filter:
     wheel_scale_rw: 0.0              # 1/sqrt(s) wheel-scale random walk; 0 = no drift within a session [design; R6]
 
   prior:                             # initial 1-sigma uncertainties (common initial-pose prior)
-    pos_m: 0.5                       # m initial position
-    vel_mps: 0.3                     # m/s initial velocity (from wheels)
+    pos_m: 0.1                       # m initial position; was 0.5 (under-confident at 10-120 s, D12) [tuned on the no-GPS consistency band, WP5 batch 1]
+    vel_mps: 0.15                    # m/s initial velocity (from wheels); was 0.3, hardly matters [tuned on the no-GPS consistency band, WP5 batch 1]
     att_rad: [0.02, 0.02, 0.02]      # rad initial roll, pitch, yaw
     acc_bias_mps2: 0.1               # m/s^2 initial accelerometer bias
     gyr_bias_radps: 0.01             # rad/s initial gyro bias

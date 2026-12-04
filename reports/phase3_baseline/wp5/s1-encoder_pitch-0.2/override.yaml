@@ -1,0 +1,6 @@
+filter:
+  prior:
+    pos_m: 0.1
+    vel_mps: 0.15
+  wheel:
+    encoder_pitch_coef_m: 0.2

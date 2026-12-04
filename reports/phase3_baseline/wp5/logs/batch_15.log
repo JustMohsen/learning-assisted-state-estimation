@@ -1,0 +1,26 @@
+# 2026-12-04 04:16:38 '<repo>/.venv/bin/python' '<repo>/scripts/wp5_search.py' --out '<repo>/reports/phase3_baseline/wp5' --workers 10 --max-batches 1
+04:16 priors: pos0.1_vel0.15
+04:16 stage s1: base s0-reference
+04:16 stage s2: base s0-reference
+04:16 stage s3: base s2-gps_sigma-x0.7
+04:16 stage s4: base s2-gps_sigma-x0.7
+04:16 stage s5: base s4-acc_noise-x4
+04:16 stage s6 ['gps_sigma', 'acc_noise']
+04:16 running ['s6-gps_sigma-x0.56', 's6-gps_sigma-x0.875']
+[   480 s] 1/16 done: s6-gps_sigma-x0.56 2012-04-29 outages (477 s)
+[   804 s] 2/16 done: s6-gps_sigma-x0.875 2012-02-04 outages (801 s)
+[   812 s] 3/16 done: s6-gps_sigma-x0.56 2012-02-04 outages (809 s)
+[   883 s] 4/16 done: s6-gps_sigma-x0.56 2012-11-17 outages (879 s)
+[   885 s] 5/16 done: s6-gps_sigma-x0.56 2012-02-18 outages (882 s)
+[   912 s] 6/16 done: s6-gps_sigma-x0.56 2012-08-04 outages (908 s)
+[   934 s] 7/16 done: s6-gps_sigma-x0.875 2012-01-08 outages (930 s)
+[   946 s] 8/16 done: s6-gps_sigma-x0.56 2012-01-08 outages (942 s)
+[   956 s] 9/16 done: s6-gps_sigma-x0.56 2012-02-19 outages (953 s)
+[   982 s] 10/16 done: s6-gps_sigma-x0.56 2012-10-28 outages (978 s)
+[  1205 s] 11/16 done: s6-gps_sigma-x0.875 2012-04-29 outages (392 s)
+[  1276 s] 12/16 done: s6-gps_sigma-x0.875 2012-02-18 outages (794 s)
+[  1470 s] 13/16 done: s6-gps_sigma-x0.875 2012-02-19 outages (665 s)
+[  1485 s] 14/16 done: s6-gps_sigma-x0.875 2012-11-17 outages (572 s)
+[  1492 s] 15/16 done: s6-gps_sigma-x0.875 2012-08-04 outages (608 s)
+[  1515 s] 16/16 done: s6-gps_sigma-x0.875 2012-10-28 outages (629 s)
+04:41 paused after 1 new batch(es) (--max-batches). Next: scorecard runs ['s6-acc_noise-x2.8', 's6-acc_noise-x5.6'] (16 sessions)

@@ -1,0 +1,629 @@
+{
+ "dates": [
+  "2012-01-08",
+  "2012-02-04",
+  "2012-02-18",
+  "2012-02-19",
+  "2012-04-29",
+  "2012-08-04",
+  "2012-10-28",
+  "2012-11-17"
+ ],
+ "mode": "outages",
+ "max_minutes": null,
+ "started": "2026-12-04 05:07:23",
+ "git": {
+  "commit": "4902fb7337011782a4318e3af13df89757ea0e76",
+  "dirty": true
+ },
+ "finished": "2026-12-04 05:20:45",
+ "base_tag": "s6-acc_noise-x5.6",
+ "base_overrides": {
+  "filter.prior.pos_m": 0.1,
+  "filter.prior.vel_mps": 0.15,
+  "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+  "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+  "filter.gnss.error_white_sigma_m": 0.21,
+  "filter.noise.acc_noise_density": 0.27999999999999997
+ },
+ "runs": 28,
+ "decisions": [
+  {
+   "stage": "s1",
+   "knob": "parallel",
+   "compared_with": "s0-reference",
+   "candidates": [
+    {
+     "tag": "s1-earth_rate-False",
+     "J": 1.1300551406755992,
+     "J_track": 1.110337556635721,
+     "J_outage": 1.1497727247154774,
+     "days_improved": 2,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    },
+    {
+     "tag": "s1-vertical_mode-level",
+     "J": 1.0351897049383578,
+     "J_track": 1.0242899074127172,
+     "J_outage": 1.0460895024639985,
+     "days_improved": 2,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    },
+    {
+     "tag": "s1-encoder_pitch-0.2",
+     "J": 0.9983468258945386,
+     "J_track": 0.9996080665799842,
+     "J_outage": 0.997085585209093,
+     "days_improved": 5,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    }
+   ],
+   "adopted": null,
+   "base_after": "s0-reference",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15
+   },
+   "note": "keep s0-reference"
+  },
+  {
+   "stage": "s2",
+   "knob": "gps_sigma",
+   "compared_with": "s0-reference",
+   "candidates": [
+    {
+     "tag": "s2-gps_sigma-x0.7",
+     "J": 0.9482717789463697,
+     "J_track": 0.9333029603792146,
+     "J_outage": 0.963240597513525,
+     "days_improved": 6,
+     "days": 8,
+     "rule": true,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": true
+    },
+    {
+     "tag": "s2-gps_sigma-x1.4",
+     "J": 1.1652800789805462,
+     "J_track": 1.141389600603183,
+     "J_outage": 1.1891705573579092,
+     "days_improved": 0,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": false,
+     "failed_checks": [
+      "pass_gps_excursions"
+     ],
+     "adoptable": false
+    }
+   ],
+   "adopted": "s2-gps_sigma-x0.7",
+   "base_after": "s2-gps_sigma-x0.7",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15,
+    "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+    "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+    "filter.gnss.error_white_sigma_m": 0.21
+   },
+   "note": "adopt over s0-reference"
+  },
+  {
+   "stage": "s2",
+   "knob": "gps_sigma (step 1)",
+   "compared_with": "s2-gps_sigma-x0.7",
+   "candidates": [
+    {
+     "tag": "s2-gps_sigma-x0.49",
+     "J": 0.979970302584364,
+     "J_track": 0.9879293664445121,
+     "J_outage": 0.9720112387242159,
+     "days_improved": 4,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": false,
+     "failed_checks": [
+      "pass_gps_lockout"
+     ],
+     "adoptable": false
+    }
+   ],
+   "adopted": null,
+   "base_after": "s2-gps_sigma-x0.7",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15,
+    "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+    "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+    "filter.gnss.error_white_sigma_m": 0.21
+   },
+   "note": "stop: keep s2-gps_sigma-x0.7"
+  },
+  {
+   "stage": "s3",
+   "knob": "gps_gate",
+   "compared_with": "s2-gps_sigma-x0.7",
+   "candidates": [
+    {
+     "tag": "s3-gps_gate-0.99",
+     "J": 1.0224772546066152,
+     "J_track": 1.0285529824874566,
+     "J_outage": 1.0164015267257738,
+     "days_improved": 2,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": false,
+     "failed_checks": [
+      "pass_gps_lockout"
+     ],
+     "adoptable": false
+    },
+    {
+     "tag": "s3-gps_gate-0.9999",
+     "J": 0.989972091980249,
+     "J_track": 1.002300026077967,
+     "J_outage": 0.9776441578825311,
+     "days_improved": 4,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    }
+   ],
+   "adopted": null,
+   "base_after": "s2-gps_sigma-x0.7",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15,
+    "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+    "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+    "filter.gnss.error_white_sigma_m": 0.21
+   },
+   "note": "keep s2-gps_sigma-x0.7"
+  },
+  {
+   "stage": "s4",
+   "knob": "acc_noise",
+   "compared_with": "s2-gps_sigma-x0.7",
+   "candidates": [
+    {
+     "tag": "s4-acc_noise-x0.5",
+     "J": 1.0534898786623645,
+     "J_track": 1.0506450883708518,
+     "J_outage": 1.056334668953877,
+     "days_improved": 0,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": false,
+     "failed_checks": [
+      "pass_gps_lockout"
+     ],
+     "adoptable": false
+    },
+    {
+     "tag": "s4-acc_noise-x2",
+     "J": 0.9553528849516741,
+     "J_track": 0.9580161822564224,
+     "J_outage": 0.952689587646926,
+     "days_improved": 6,
+     "days": 8,
+     "rule": true,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": true
+    }
+   ],
+   "adopted": "s4-acc_noise-x2",
+   "base_after": "s4-acc_noise-x2",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15,
+    "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+    "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+    "filter.gnss.error_white_sigma_m": 0.21,
+    "filter.noise.acc_noise_density": 0.1
+   },
+   "note": "adopt over s2-gps_sigma-x0.7"
+  },
+  {
+   "stage": "s4",
+   "knob": "acc_noise (step 1)",
+   "compared_with": "s4-acc_noise-x2",
+   "candidates": [
+    {
+     "tag": "s4-acc_noise-x4",
+     "J": 0.9714764666463314,
+     "J_track": 0.9814127997058257,
+     "J_outage": 0.961540133586837,
+     "days_improved": 6,
+     "days": 8,
+     "rule": true,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": true
+    }
+   ],
+   "adopted": "s4-acc_noise-x4",
+   "base_after": "s4-acc_noise-x4",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15,
+    "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+    "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+    "filter.gnss.error_white_sigma_m": 0.21,
+    "filter.noise.acc_noise_density": 0.2
+   },
+   "note": "adopt over s4-acc_noise-x2"
+  },
+  {
+   "stage": "s4",
+   "knob": "acc_noise (step 2)",
+   "compared_with": "s4-acc_noise-x4",
+   "candidates": [
+    {
+     "tag": "s4-acc_noise-x8",
+     "J": 0.9764658970912692,
+     "J_track": 0.9733602676445555,
+     "J_outage": 0.9795715265379829,
+     "days_improved": 5,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    }
+   ],
+   "adopted": null,
+   "base_after": "s4-acc_noise-x4",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15,
+    "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+    "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+    "filter.gnss.error_white_sigma_m": 0.21,
+    "filter.noise.acc_noise_density": 0.2
+   },
+   "note": "stop: keep s4-acc_noise-x4"
+  },
+  {
+   "stage": "s4",
+   "knob": "fog_bias_rw",
+   "compared_with": "s4-acc_noise-x4",
+   "candidates": [
+    {
+     "tag": "s4-fog_bias_rw-x0.5",
+     "J": 1.0369917906512598,
+     "J_track": 1.0518585821733872,
+     "J_outage": 1.0221249991291324,
+     "days_improved": 3,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    },
+    {
+     "tag": "s4-fog_bias_rw-x2",
+     "J": 0.9843940220868879,
+     "J_track": 0.9967226815313901,
+     "J_outage": 0.9720653626423856,
+     "days_improved": 2,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    }
+   ],
+   "adopted": null,
+   "base_after": "s4-acc_noise-x4",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15,
+    "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+    "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+    "filter.gnss.error_white_sigma_m": 0.21,
+    "filter.noise.acc_noise_density": 0.2
+   },
+   "note": "keep s4-acc_noise-x4"
+  },
+  {
+   "stage": "s4",
+   "knob": "acc_bias_rw",
+   "compared_with": "s4-acc_noise-x4",
+   "candidates": [
+    {
+     "tag": "s4-acc_bias_rw-x0.5",
+     "J": 1.0000789482325345,
+     "J_track": 1.0000813796556591,
+     "J_outage": 1.0000765168094101,
+     "days_improved": 2,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    },
+    {
+     "tag": "s4-acc_bias_rw-x2",
+     "J": 0.9998270293198758,
+     "J_track": 0.9999150435871161,
+     "J_outage": 0.9997390150526354,
+     "days_improved": 6,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    }
+   ],
+   "adopted": null,
+   "base_after": "s4-acc_noise-x4",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15,
+    "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+    "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+    "filter.gnss.error_white_sigma_m": 0.21,
+    "filter.noise.acc_noise_density": 0.2
+   },
+   "note": "keep s4-acc_noise-x4"
+  },
+  {
+   "stage": "s4",
+   "knob": "gyr_bias_rw",
+   "compared_with": "s4-acc_noise-x4",
+   "candidates": [
+    {
+     "tag": "s4-gyr_bias_rw-x0.5",
+     "J": 0.9912832617834605,
+     "J_track": 1.0016141703689603,
+     "J_outage": 0.9809523531979607,
+     "days_improved": 5,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    },
+    {
+     "tag": "s4-gyr_bias_rw-x2",
+     "J": 0.9990555451302798,
+     "J_track": 1.0013175038009936,
+     "J_outage": 0.996793586459566,
+     "days_improved": 4,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    }
+   ],
+   "adopted": null,
+   "base_after": "s4-acc_noise-x4",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15,
+    "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+    "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+    "filter.gnss.error_white_sigma_m": 0.21,
+    "filter.noise.acc_noise_density": 0.2
+   },
+   "note": "keep s4-acc_noise-x4"
+  },
+  {
+   "stage": "s5",
+   "knob": "lateral_sigma",
+   "compared_with": "s4-acc_noise-x4",
+   "candidates": [
+    {
+     "tag": "s5-lateral_sigma-x0.5",
+     "J": 0.9655504785588676,
+     "J_track": 0.9779489500526108,
+     "J_outage": 0.9531520070651242,
+     "days_improved": 5,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    },
+    {
+     "tag": "s5-lateral_sigma-x2",
+     "J": 1.0141892630234763,
+     "J_track": 1.0175228425333471,
+     "J_outage": 1.0108556835136058,
+     "days_improved": 2,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    }
+   ],
+   "adopted": null,
+   "base_after": "s4-acc_noise-x4",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15,
+    "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+    "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+    "filter.gnss.error_white_sigma_m": 0.21,
+    "filter.noise.acc_noise_density": 0.2
+   },
+   "note": "keep s4-acc_noise-x4"
+  },
+  {
+   "stage": "s5",
+   "knob": "wheel_sigma",
+   "compared_with": "s4-acc_noise-x4",
+   "candidates": [
+    {
+     "tag": "s5-wheel_sigma-x0.5",
+     "J": 0.9932205444323232,
+     "J_track": 0.9978643544785347,
+     "J_outage": 0.9885767343861116,
+     "days_improved": 5,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    },
+    {
+     "tag": "s5-wheel_sigma-x2",
+     "J": 0.9768451312905464,
+     "J_track": 0.9924777715214441,
+     "J_outage": 0.9612124910596486,
+     "days_improved": 4,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    }
+   ],
+   "adopted": null,
+   "base_after": "s4-acc_noise-x4",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15,
+    "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+    "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+    "filter.gnss.error_white_sigma_m": 0.21,
+    "filter.noise.acc_noise_density": 0.2
+   },
+   "note": "keep s4-acc_noise-x4"
+  },
+  {
+   "stage": "s6",
+   "knob": "gps_sigma",
+   "compared_with": "s4-acc_noise-x4",
+   "candidates": [
+    {
+     "tag": "s6-gps_sigma-x0.56",
+     "J": 0.9995918363854633,
+     "J_track": 0.9986840358133551,
+     "J_outage": 1.0004996369575716,
+     "days_improved": 4,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": false,
+     "failed_checks": [
+      "pass_gps_lockout"
+     ],
+     "adoptable": false
+    },
+    {
+     "tag": "s6-gps_sigma-x0.875",
+     "J": 1.023859947671498,
+     "J_track": 1.0342068076039321,
+     "J_outage": 1.0135130877390637,
+     "days_improved": 4,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    }
+   ],
+   "adopted": null,
+   "base_after": "s4-acc_noise-x4",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15,
+    "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+    "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+    "filter.gnss.error_white_sigma_m": 0.21,
+    "filter.noise.acc_noise_density": 0.2
+   },
+   "note": "keep s4-acc_noise-x4"
+  },
+  {
+   "stage": "s6",
+   "knob": "acc_noise",
+   "compared_with": "s4-acc_noise-x4",
+   "candidates": [
+    {
+     "tag": "s6-acc_noise-x2.8",
+     "J": 1.0132776888211001,
+     "J_track": 1.011601328664274,
+     "J_outage": 1.014954048977926,
+     "days_improved": 2,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    },
+    {
+     "tag": "s6-acc_noise-x5.6",
+     "J": 0.9851072826262399,
+     "J_track": 0.9869835111314587,
+     "J_outage": 0.9832310541210211,
+     "days_improved": 6,
+     "days": 8,
+     "rule": true,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": true
+    }
+   ],
+   "adopted": "s6-acc_noise-x5.6",
+   "base_after": "s6-acc_noise-x5.6",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15,
+    "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+    "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+    "filter.gnss.error_white_sigma_m": 0.21,
+    "filter.noise.acc_noise_density": 0.27999999999999997
+   },
+   "note": "adopt over s4-acc_noise-x4"
+  },
+  {
+   "stage": "s6",
+   "knob": "acc_noise (step 1)",
+   "compared_with": "s6-acc_noise-x5.6",
+   "candidates": [
+    {
+     "tag": "s6-acc_noise-x7.84",
+     "J": 0.9911167923418059,
+     "J_track": 0.9859866520379453,
+     "J_outage": 0.9962469326456665,
+     "days_improved": 5,
+     "days": 8,
+     "rule": false,
+     "constraints_ok": true,
+     "failed_checks": [],
+     "adoptable": false
+    }
+   ],
+   "adopted": null,
+   "base_after": "s6-acc_noise-x5.6",
+   "base_overrides": {
+    "filter.prior.pos_m": 0.1,
+    "filter.prior.vel_mps": 0.15,
+    "filter.gnss.error_gm_sigma_m": 1.7849999999999997,
+    "filter.gnss.error_gm_slow_sigma_m": 0.9729999999999999,
+    "filter.gnss.error_white_sigma_m": 0.21,
+    "filter.noise.acc_noise_density": 0.27999999999999997
+   },
+   "note": "stop: keep s6-acc_noise-x5.6"
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "stage": "priors",
+ "base": "pos0.5_vel0.3",
+ "base_score": {
+  "score": 0.3226740636544039,
+  "in_band": 0.0,
+  "z_min": 0.44091,
+  "z_max": 0.9782228784893553
+ },
+ "best": "pos0.1_vel0.15",
+ "best_score": {
+  "score": 0.1713470657610189,
+  "in_band": 1.0,
+  "z_min": 0.74478,
+  "z_max": 1.4482
+ },
+ "adopted": "pos0.1_vel0.15",
+ "rule": "score gain > 0.02 and not leaving the band"
+}

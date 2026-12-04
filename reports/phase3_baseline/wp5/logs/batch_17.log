@@ -1,0 +1,28 @@
+# 2026-12-04 05:07:22 '<repo>/.venv/bin/python' '<repo>/scripts/wp5_search.py' --out '<repo>/reports/phase3_baseline/wp5' --workers 10 --max-batches 1
+05:07 priors: pos0.1_vel0.15
+05:07 stage s1: base s0-reference
+05:07 stage s2: base s0-reference
+05:07 stage s3: base s2-gps_sigma-x0.7
+05:07 stage s4: base s2-gps_sigma-x0.7
+05:07 stage s5: base s4-acc_noise-x4
+05:07 stage s6 ['gps_sigma', 'acc_noise']
+05:07 running ['s6-acc_noise-x7.84']
+[   421 s] 1/8 done: s6-acc_noise-x7.84 2012-04-29 outages (418 s)
+[   678 s] 2/8 done: s6-acc_noise-x7.84 2012-02-04 outages (675 s)
+[   735 s] 3/8 done: s6-acc_noise-x7.84 2012-11-17 outages (732 s)
+[   754 s] 4/8 done: s6-acc_noise-x7.84 2012-02-18 outages (751 s)
+[   766 s] 5/8 done: s6-acc_noise-x7.84 2012-08-04 outages (763 s)
+[   779 s] 6/8 done: s6-acc_noise-x7.84 2012-02-19 outages (776 s)
+[   779 s] 7/8 done: s6-acc_noise-x7.84 2012-01-08 outages (776 s)
+[   801 s] 8/8 done: s6-acc_noise-x7.84 2012-10-28 outages (799 s)
+05:20 done: base s6-acc_noise-x5.6
+filter:
+  gnss:
+    error_gm_sigma_m: 1.7849999999999997
+    error_gm_slow_sigma_m: 0.9729999999999999
+    error_white_sigma_m: 0.21
+  noise:
+    acc_noise_density: 0.27999999999999997
+  prior:
+    pos_m: 0.1
+    vel_mps: 0.15

@@ -1,0 +1,24 @@
+# 2026-12-04 01:07:04 '<repo>/.venv/bin/python' '<repo>/scripts/wp5_search.py' --out '<repo>/reports/phase3_baseline/wp5' --workers 10 --max-batches 1
+01:07 priors: pos0.1_vel0.15
+01:07 stage s1: base s0-reference
+01:07 stage s2: base s0-reference
+01:07 stage s3: base s2-gps_sigma-x0.7
+01:07 stage s4: base s2-gps_sigma-x0.7
+01:07 running ['s4-acc_noise-x0.5', 's4-acc_noise-x2']
+[   691 s] 1/16 done: s4-acc_noise-x0.5 2012-04-29 outages (685 s)
+[  1149 s] 2/16 done: s4-acc_noise-x2 2012-02-04 outages (1142 s)
+[  1172 s] 3/16 done: s4-acc_noise-x0.5 2012-02-04 outages (1166 s)
+[  1242 s] 4/16 done: s4-acc_noise-x0.5 2012-11-17 outages (1235 s)
+[  1281 s] 5/16 done: s4-acc_noise-x0.5 2012-08-04 outages (1274 s)
+[  1296 s] 6/16 done: s4-acc_noise-x0.5 2012-02-18 outages (1289 s)
+[  1338 s] 7/16 done: s4-acc_noise-x0.5 2012-02-19 outages (1331 s)
+[  1371 s] 8/16 done: s4-acc_noise-x0.5 2012-01-08 outages (1365 s)
+[  1388 s] 9/16 done: s4-acc_noise-x2 2012-01-08 outages (1381 s)
+[  1419 s] 10/16 done: s4-acc_noise-x0.5 2012-10-28 outages (1412 s)
+[  1732 s] 11/16 done: s4-acc_noise-x2 2012-04-29 outages (558 s)
+[  1812 s] 12/16 done: s4-acc_noise-x2 2012-02-18 outages (1119 s)
+[  2098 s] 13/16 done: s4-acc_noise-x2 2012-02-19 outages (948 s)
+[  2118 s] 14/16 done: s4-acc_noise-x2 2012-08-04 outages (875 s)
+[  2121 s] 15/16 done: s4-acc_noise-x2 2012-11-17 outages (824 s)
+[  2155 s] 16/16 done: s4-acc_noise-x2 2012-10-28 outages (872 s)
+01:43 paused after 1 new batch(es) (--max-batches). Next: scorecard runs ['s4-acc_noise-x4'] (8 sessions)

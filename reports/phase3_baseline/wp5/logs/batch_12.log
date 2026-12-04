@@ -1,0 +1,25 @@
+# 2026-12-04 03:01:03 '<repo>/.venv/bin/python' '<repo>/scripts/wp5_search.py' --out '<repo>/reports/phase3_baseline/wp5' --workers 10 --max-batches 1
+03:01 priors: pos0.1_vel0.15
+03:01 stage s1: base s0-reference
+03:01 stage s2: base s0-reference
+03:01 stage s3: base s2-gps_sigma-x0.7
+03:01 stage s4: base s2-gps_sigma-x0.7
+03:01 running ['s4-gyr_bias_rw-x0.5', 's4-gyr_bias_rw-x2']
+[   462 s] 1/16 done: s4-gyr_bias_rw-x0.5 2012-04-29 outages (459 s)
+[   796 s] 2/16 done: s4-gyr_bias_rw-x2 2012-02-04 outages (793 s)
+[   797 s] 3/16 done: s4-gyr_bias_rw-x0.5 2012-02-04 outages (794 s)
+[   863 s] 4/16 done: s4-gyr_bias_rw-x0.5 2012-11-17 outages (859 s)
+[   882 s] 5/16 done: s4-gyr_bias_rw-x0.5 2012-02-18 outages (878 s)
+[   931 s] 6/16 done: s4-gyr_bias_rw-x0.5 2012-02-19 outages (927 s)
+[   935 s] 7/16 done: s4-gyr_bias_rw-x2 2012-01-08 outages (931 s)
+[   946 s] 8/16 done: s4-gyr_bias_rw-x0.5 2012-01-08 outages (941 s)
+[   959 s] 9/16 done: s4-gyr_bias_rw-x0.5 2012-08-04 outages (955 s)
+[   971 s] 10/16 done: s4-gyr_bias_rw-x0.5 2012-10-28 outages (967 s)
+[  1189 s] 11/16 done: s4-gyr_bias_rw-x2 2012-04-29 outages (391 s)
+[  1241 s] 12/16 done: s4-gyr_bias_rw-x2 2012-02-18 outages (778 s)
+[  1456 s] 13/16 done: s4-gyr_bias_rw-x2 2012-02-19 outages (658 s)
+[  1467 s] 14/16 done: s4-gyr_bias_rw-x2 2012-08-04 outages (603 s)
+[  1480 s] 15/16 done: s4-gyr_bias_rw-x2 2012-11-17 outages (548 s)
+[  1503 s] 16/16 done: s4-gyr_bias_rw-x2 2012-10-28 outages (621 s)
+03:26 stage s5: base s4-acc_noise-x4
+03:26 paused after 1 new batch(es) (--max-batches). Next: scorecard runs ['s5-lateral_sigma-x0.5', 's5-lateral_sigma-x2'] (16 sessions)

@@ -1,0 +1,13 @@
+# 2026-12-03 15:36:07 taskpolicy -b nice -n 10 '<repo>/.venv/bin/python' '<repo>/scripts/wp5_search.py' --out '<repo>/reports/phase3_baseline/wp5' --workers 5 --max-batches 1
+15:36 priors: pos0.1_vel0.15
+15:36 running ['s0-reference']
+[  3167 s] 1/8 done: s0-reference 2012-04-29 outages (1467 s)
+[  4093 s] 2/8 done: s0-reference 2012-02-04 outages (2391 s)
+[  4312 s] 3/8 done: s0-reference 2012-02-18 outages (2608 s)
+[  4540 s] 4/8 done: s0-reference 2012-02-19 outages (2836 s)
+[  4542 s] 5/8 done: s0-reference 2012-01-08 outages (2839 s)
+[  5733 s] 6/8 done: s0-reference 2012-08-04 outages (2561 s)
+[  6578 s] 7/8 done: s0-reference 2012-11-17 outages (2261 s)
+[  6721 s] 8/8 done: s0-reference 2012-10-28 outages (2623 s)
+17:28 stage s1: base s0-reference
+17:28 paused after 1 new batch(es) (--max-batches). Next: scorecard runs ['s1-earth_rate-False', 's1-encoder_pitch-0.2', 's1-vertical_mode-level'] (24 sessions)

@@ -1,0 +1,26 @@
+# 2026-12-04 03:51:20 '<repo>/.venv/bin/python' '<repo>/scripts/wp5_search.py' --out '<repo>/reports/phase3_baseline/wp5' --workers 10 --max-batches 1
+03:51 priors: pos0.1_vel0.15
+03:51 stage s1: base s0-reference
+03:51 stage s2: base s0-reference
+03:51 stage s3: base s2-gps_sigma-x0.7
+03:51 stage s4: base s2-gps_sigma-x0.7
+03:51 stage s5: base s4-acc_noise-x4
+03:51 running ['s5-wheel_sigma-x0.5', 's5-wheel_sigma-x2']
+[   481 s] 1/16 done: s5-wheel_sigma-x0.5 2012-04-29 outages (478 s)
+[   789 s] 2/16 done: s5-wheel_sigma-x0.5 2012-02-04 outages (785 s)
+[   840 s] 3/16 done: s5-wheel_sigma-x2 2012-02-04 outages (836 s)
+[   877 s] 4/16 done: s5-wheel_sigma-x0.5 2012-11-17 outages (873 s)
+[   889 s] 5/16 done: s5-wheel_sigma-x0.5 2012-08-04 outages (885 s)
+[   912 s] 6/16 done: s5-wheel_sigma-x0.5 2012-02-18 outages (908 s)
+[   940 s] 7/16 done: s5-wheel_sigma-x0.5 2012-01-08 outages (936 s)
+[   948 s] 8/16 done: s5-wheel_sigma-x2 2012-01-08 outages (944 s)
+[   955 s] 9/16 done: s5-wheel_sigma-x0.5 2012-02-19 outages (951 s)
+[   981 s] 10/16 done: s5-wheel_sigma-x0.5 2012-10-28 outages (977 s)
+[  1243 s] 11/16 done: s5-wheel_sigma-x2 2012-04-29 outages (402 s)
+[  1281 s] 12/16 done: s5-wheel_sigma-x2 2012-02-18 outages (798 s)
+[  1461 s] 13/16 done: s5-wheel_sigma-x2 2012-02-19 outages (671 s)
+[  1488 s] 14/16 done: s5-wheel_sigma-x2 2012-08-04 outages (609 s)
+[  1491 s] 15/16 done: s5-wheel_sigma-x2 2012-11-17 outages (578 s)
+[  1516 s] 16/16 done: s5-wheel_sigma-x2 2012-10-28 outages (626 s)
+04:16 stage s6 ['gps_sigma', 'acc_noise']
+04:16 paused after 1 new batch(es) (--max-batches). Next: scorecard runs ['s6-gps_sigma-x0.56', 's6-gps_sigma-x0.875'] (16 sessions)

@@ -1,0 +1,24 @@
+# 2026-12-04 00:32:52 '<repo>/.venv/bin/python' '<repo>/scripts/wp5_search.py' --out '<repo>/reports/phase3_baseline/wp5' --workers 10 --max-batches 1
+00:32 priors: pos0.1_vel0.15
+00:32 stage s1: base s0-reference
+00:32 stage s2: base s0-reference
+00:32 stage s3: base s2-gps_sigma-x0.7
+00:32 running ['s3-gps_gate-0.99', 's3-gps_gate-0.9999']
+[   741 s] 1/16 done: s3-gps_gate-0.99 2012-04-29 outages (736 s)
+[  1189 s] 2/16 done: s3-gps_gate-0.9999 2012-02-04 outages (1182 s)
+[  1213 s] 3/16 done: s3-gps_gate-0.99 2012-02-04 outages (1207 s)
+[  1289 s] 4/16 done: s3-gps_gate-0.99 2012-11-17 outages (1282 s)
+[  1313 s] 5/16 done: s3-gps_gate-0.99 2012-02-18 outages (1306 s)
+[  1342 s] 6/16 done: s3-gps_gate-0.99 2012-08-04 outages (1335 s)
+[  1372 s] 7/16 done: s3-gps_gate-0.99 2012-02-19 outages (1365 s)
+[  1380 s] 8/16 done: s3-gps_gate-0.99 2012-01-08 outages (1373 s)
+[  1395 s] 9/16 done: s3-gps_gate-0.9999 2012-01-08 outages (1388 s)
+[  1487 s] 10/16 done: s3-gps_gate-0.99 2012-10-28 outages (1480 s)
+[  1689 s] 11/16 done: s3-gps_gate-0.9999 2012-04-29 outages (475 s)
+[  1744 s] 12/16 done: s3-gps_gate-0.9999 2012-02-18 outages (1001 s)
+[  1980 s] 13/16 done: s3-gps_gate-0.9999 2012-02-19 outages (790 s)
+[  2012 s] 14/16 done: s3-gps_gate-0.9999 2012-08-04 outages (721 s)
+[  2014 s] 15/16 done: s3-gps_gate-0.9999 2012-11-17 outages (671 s)
+[  2049 s] 16/16 done: s3-gps_gate-0.9999 2012-10-28 outages (734 s)
+01:07 stage s4: base s2-gps_sigma-x0.7
+01:07 paused after 1 new batch(es) (--max-batches). Next: scorecard runs ['s4-acc_noise-x0.5', 's4-acc_noise-x2'] (16 sessions)

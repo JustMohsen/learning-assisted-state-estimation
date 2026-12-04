@@ -33,3 +33,6 @@ external/*
 .DS_Store
 .vscode/
 .idea/
+
+# Per-node arrays of the WP5 finalists (re-creatable; the CSVs carry the results)
+reports/phase3_baseline/wp5/finalists/*/nodes/

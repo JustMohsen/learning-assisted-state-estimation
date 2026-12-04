@@ -1,0 +1,24 @@
+# 2026-12-04 02:09:54 '<repo>/.venv/bin/python' '<repo>/scripts/wp5_search.py' --out '<repo>/reports/phase3_baseline/wp5' --workers 10 --max-batches 1
+02:09 priors: pos0.1_vel0.15
+02:09 stage s1: base s0-reference
+02:09 stage s2: base s0-reference
+02:09 stage s3: base s2-gps_sigma-x0.7
+02:09 stage s4: base s2-gps_sigma-x0.7
+02:09 running ['s4-fog_bias_rw-x0.5', 's4-fog_bias_rw-x2']
+[   471 s] 1/16 done: s4-fog_bias_rw-x0.5 2012-04-29 outages (468 s)
+[   808 s] 2/16 done: s4-fog_bias_rw-x0.5 2012-02-04 outages (805 s)
+[   811 s] 3/16 done: s4-fog_bias_rw-x2 2012-02-04 outages (808 s)
+[   870 s] 4/16 done: s4-fog_bias_rw-x0.5 2012-11-17 outages (866 s)
+[   922 s] 5/16 done: s4-fog_bias_rw-x0.5 2012-02-18 outages (918 s)
+[   933 s] 6/16 done: s4-fog_bias_rw-x0.5 2012-08-04 outages (929 s)
+[   957 s] 7/16 done: s4-fog_bias_rw-x0.5 2012-01-08 outages (953 s)
+[   959 s] 8/16 done: s4-fog_bias_rw-x2 2012-01-08 outages (956 s)
+[   967 s] 9/16 done: s4-fog_bias_rw-x0.5 2012-02-19 outages (963 s)
+[   999 s] 10/16 done: s4-fog_bias_rw-x0.5 2012-10-28 outages (996 s)
+[  1216 s] 11/16 done: s4-fog_bias_rw-x2 2012-04-29 outages (404 s)
+[  1270 s] 12/16 done: s4-fog_bias_rw-x2 2012-02-18 outages (798 s)
+[  1482 s] 13/16 done: s4-fog_bias_rw-x2 2012-02-19 outages (673 s)
+[  1488 s] 14/16 done: s4-fog_bias_rw-x2 2012-08-04 outages (617 s)
+[  1503 s] 15/16 done: s4-fog_bias_rw-x2 2012-11-17 outages (569 s)
+[  1542 s] 16/16 done: s4-fog_bias_rw-x2 2012-10-28 outages (619 s)
+02:35 paused after 1 new batch(es) (--max-batches). Next: scorecard runs ['s4-acc_bias_rw-x0.5', 's4-acc_bias_rw-x2'] (16 sessions)

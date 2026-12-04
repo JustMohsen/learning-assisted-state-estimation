@@ -1,0 +1,16 @@
+# 2026-12-04 01:56:48 '<repo>/.venv/bin/python' '<repo>/scripts/wp5_search.py' --out '<repo>/reports/phase3_baseline/wp5' --workers 10 --max-batches 1
+01:56 priors: pos0.1_vel0.15
+01:56 stage s1: base s0-reference
+01:56 stage s2: base s0-reference
+01:56 stage s3: base s2-gps_sigma-x0.7
+01:56 stage s4: base s2-gps_sigma-x0.7
+01:56 running ['s4-acc_noise-x8']
+[   411 s] 1/8 done: s4-acc_noise-x8 2012-04-29 outages (408 s)
+[   677 s] 2/8 done: s4-acc_noise-x8 2012-02-04 outages (674 s)
+[   736 s] 3/8 done: s4-acc_noise-x8 2012-11-17 outages (732 s)
+[   747 s] 4/8 done: s4-acc_noise-x8 2012-02-18 outages (743 s)
+[   755 s] 5/8 done: s4-acc_noise-x8 2012-08-04 outages (752 s)
+[   772 s] 6/8 done: s4-acc_noise-x8 2012-02-19 outages (769 s)
+[   773 s] 7/8 done: s4-acc_noise-x8 2012-01-08 outages (770 s)
+[   783 s] 8/8 done: s4-acc_noise-x8 2012-10-28 outages (780 s)
+02:09 paused after 1 new batch(es) (--max-batches). Next: scorecard runs ['s4-fog_bias_rw-x0.5', 's4-fog_bias_rw-x2'] (16 sessions)

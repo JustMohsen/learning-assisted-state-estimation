@@ -1,0 +1,22 @@
+# 2026-12-03 21:12:47 taskpolicy -b nice -n 10 '<repo>/.venv/bin/python' '<repo>/scripts/wp5_search.py' --out '<repo>/reports/phase3_baseline/wp5' --workers 5 --max-batches 1
+21:12 priors: pos0.1_vel0.15
+21:12 stage s1: base s0-reference
+21:12 stage s2: base s0-reference
+21:12 running ['s2-gps_sigma-x0.7', 's2-gps_sigma-x1.4']
+[  1341 s] 1/16 done: s2-gps_sigma-x0.7 2012-04-29 outages (1333 s)
+[  2209 s] 2/16 done: s2-gps_sigma-x0.7 2012-02-04 outages (2199 s)
+[  4805 s] 3/16 done: s2-gps_sigma-x0.7 2012-02-18 outages (2596 s)
+[  4888 s] 4/16 done: s2-gps_sigma-x0.7 2012-01-08 outages (2679 s)
+[  4942 s] 5/16 done: s2-gps_sigma-x0.7 2012-02-19 outages (2734 s)
+[  6226 s] 6/16 done: s2-gps_sigma-x0.7 2012-08-04 outages (2682 s)
+[  7340 s] 7/16 done: s2-gps_sigma-x0.7 2012-10-28 outages (2928 s)
+[  7387 s] 8/16 done: s2-gps_sigma-x1.4 2012-02-04 outages (2440 s)
+[  7468 s] 9/16 done: s2-gps_sigma-x0.7 2012-11-17 outages (2660 s)
+[  7723 s] 10/16 done: s2-gps_sigma-x1.4 2012-01-08 outages (2829 s)
+[  8770 s] 11/16 done: s2-gps_sigma-x1.4 2012-04-29 outages (1381 s)
+[  8849 s] 12/16 done: s2-gps_sigma-x1.4 2012-02-18 outages (2619 s)
+[ 10002 s] 13/16 done: s2-gps_sigma-x1.4 2012-02-19 outages (2656 s)
+[ 10116 s] 14/16 done: s2-gps_sigma-x1.4 2012-08-04 outages (2643 s)
+[ 10513 s] 15/16 done: s2-gps_sigma-x1.4 2012-10-28 outages (2785 s)
+[ 11098 s] 16/16 done: s2-gps_sigma-x1.4 2012-11-17 outages (2324 s)
+00:17 paused after 1 new batch(es) (--max-batches). Next: scorecard runs ['s2-gps_sigma-x0.49'] (8 sessions)

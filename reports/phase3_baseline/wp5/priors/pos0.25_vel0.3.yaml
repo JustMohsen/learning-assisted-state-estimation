@@ -1,0 +1,4 @@
+filter:
+  prior:
+    pos_m: 0.25
+    vel_mps: 0.3

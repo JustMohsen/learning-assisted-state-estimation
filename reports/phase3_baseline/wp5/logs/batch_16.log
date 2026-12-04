@@ -1,0 +1,26 @@
+# 2026-12-04 04:41:56 '<repo>/.venv/bin/python' '<repo>/scripts/wp5_search.py' --out '<repo>/reports/phase3_baseline/wp5' --workers 10 --max-batches 1
+04:41 priors: pos0.1_vel0.15
+04:41 stage s1: base s0-reference
+04:41 stage s2: base s0-reference
+04:41 stage s3: base s2-gps_sigma-x0.7
+04:41 stage s4: base s2-gps_sigma-x0.7
+04:41 stage s5: base s4-acc_noise-x4
+04:41 stage s6 ['gps_sigma', 'acc_noise']
+04:41 running ['s6-acc_noise-x2.8', 's6-acc_noise-x5.6']
+[   472 s] 1/16 done: s6-acc_noise-x2.8 2012-04-29 outages (468 s)
+[   793 s] 2/16 done: s6-acc_noise-x2.8 2012-02-04 outages (789 s)
+[   798 s] 3/16 done: s6-acc_noise-x5.6 2012-02-04 outages (794 s)
+[   872 s] 4/16 done: s6-acc_noise-x2.8 2012-11-17 outages (868 s)
+[   903 s] 5/16 done: s6-acc_noise-x2.8 2012-02-18 outages (899 s)
+[   953 s] 6/16 done: s6-acc_noise-x2.8 2012-08-04 outages (949 s)
+[   956 s] 7/16 done: s6-acc_noise-x2.8 2012-02-19 outages (952 s)
+[   956 s] 8/16 done: s6-acc_noise-x5.6 2012-01-08 outages (952 s)
+[   960 s] 9/16 done: s6-acc_noise-x2.8 2012-01-08 outages (956 s)
+[   982 s] 10/16 done: s6-acc_noise-x2.8 2012-10-28 outages (978 s)
+[  1191 s] 11/16 done: s6-acc_noise-x5.6 2012-04-29 outages (392 s)
+[  1258 s] 12/16 done: s6-acc_noise-x5.6 2012-02-18 outages (785 s)
+[  1457 s] 13/16 done: s6-acc_noise-x5.6 2012-02-19 outages (663 s)
+[  1475 s] 14/16 done: s6-acc_noise-x5.6 2012-08-04 outages (602 s)
+[  1519 s] 15/16 done: s6-acc_noise-x5.6 2012-11-17 outages (565 s)
+[  1524 s] 16/16 done: s6-acc_noise-x5.6 2012-10-28 outages (620 s)
+05:07 paused after 1 new batch(es) (--max-batches). Next: scorecard runs ['s6-acc_noise-x7.84'] (8 sessions)

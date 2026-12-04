@@ -1,0 +1,10 @@
+filter:
+  gnss:
+    error_gm_sigma_m: 1.7849999999999997
+    error_gm_slow_sigma_m: 0.9729999999999999
+    error_white_sigma_m: 0.21
+  noise:
+    acc_noise_density: 0.39199999999999985
+  prior:
+    pos_m: 0.1
+    vel_mps: 0.15
