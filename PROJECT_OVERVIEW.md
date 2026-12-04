@@ -128,5 +128,5 @@ Cameras and vision; LiDAR or RTK GPS as inputs; maps and loop closure; replacing
 
 Scope agreed.
 - Phases 1–2 (data, simulator, evaluation harness) are complete and accepted.
-- Phase 3 (analytical baseline filter) is being completed ([plan](./plans/PHASE_3_COMPLETION.md)): the filter's mathematics is verified, but its noise model is overconfident; this is fixed before any learning.
-- Phases 4–5 have pilots only: the training machinery works; pilot B (3 learned noise levels) was worse than A and pilot C (GRU) in between ([B](./reports/phase4_pilot/LEARNINGS.md), [C](./reports/phase5_pilot/README.md)). They resume after Phase 3.
+- Phase 3 (analytical baseline filter) is complete (4 December 2026, pending acceptance; [report](./reports/phase3_baseline/README.md), [plan](./plans/PHASE_3_COMPLETION.md)): accurate and honest about its uncertainty (position NEES ~2 at the graph nodes, no confident-wrong GPS excursions), with physical, not accuracy-tuned, noise values; tag `baseline-a-v1`.
+- Phases 4–5 have pilots only: the training machinery works; pilot B (3 learned noise levels) was worse than A and pilot C (GRU) in between ([B](./reports/phase4_pilot/LEARNINGS.md), [C](./reports/phase5_pilot/README.md)). They resume after the Phase 3 acceptance, against `baseline-a-v1`.

@@ -8,9 +8,9 @@
 |---|---|
 | Phase 1 plan, log, report | [PHASE_1_DATA_FOUNDATION.md](./PHASE_1_DATA_FOUNDATION.md), [PHASE_1_WORKLOG.md](./PHASE_1_WORKLOG.md), [reports/phase1_audit/README.md](../reports/phase1_audit/README.md) |
 | Phase 2 plan, log, report | [PHASE_2_SIM_EVAL.md](./PHASE_2_SIM_EVAL.md), [PHASE_2_WORKLOG.md](./PHASE_2_WORKLOG.md), [reports/phase2_eval/README.md](../reports/phase2_eval/README.md) |
-| Phase 3 plan, log, report | [PHASE_3_BASELINE.md](./PHASE_3_BASELINE.md), [PHASE_3_WORKLOG.md](./PHASE_3_WORKLOG.md), [reports/phase3_baseline/README.md](../reports/phase3_baseline/README.md) |
+| Phase 3 plan, log, report | [PHASE_3_BASELINE.md](./PHASE_3_BASELINE.md), [PHASE_3_COMPLETION.md](./PHASE_3_COMPLETION.md), [PHASE_3_WORKLOG.md](./PHASE_3_WORKLOG.md), [reports/phase3_baseline/README.md](../reports/phase3_baseline/README.md) |
 | Code | `src/lase/data` (Phase 1), `src/lase/sim` and `src/lase/evaluation` (Phase 2), `src/lase/filter` (Phase 3) |
-| Tests | 83 unit tests (CI) and 31 validation tests (`uv run pytest tests/validation`), all passing |
+| Tests | 156 unit tests (CI) and 34 validation tests (`uv run pytest tests/validation`), all passing (4 December 2026) |
 
 ## 2. Phase 1: data foundation (complete)
 
@@ -128,45 +128,32 @@
 
 Revision steps R0–R7 are tracked in [PHASE_3_WORKLOG.md](./PHASE_3_WORKLOG.md).
 
-## 5. Phase 3: analytical baseline (complete; under review)
+## 5. Phase 3: the classical ESKF (complete, 4 December 2026; for your acceptance)
 
-**What exists:**
-- An error-state Kalman filter in PyTorch, verified against independent references:
-  - the strapdown integrator (1e-9);
-  - autograd Jacobians (1e-8 / 1e-10);
-  - batch least squares (1e-10);
-  - Monte Carlo covariance;
-  - simulation consistency (NEES 2.4 with a matched noise model).
-- Tuned on training days only (25 configurations, 156 runs) and scored on the validation days.
-- Full report: [reports/phase3_baseline/README.md](../reports/phase3_baseline/README.md).
+The November pilot (tag `baseline-a-pilot`) was accurate-ish but overconfident (position NEES 46 / 263 on the validation days) and failed GPS re-acquisition on 2013-02-23 (p95 66 m). The completion plan ([PHASE_3_COMPLETION.md](./PHASE_3_COMPLETION.md), WP0–WP7, decisions D1–D29) rebuilt the noise model structure first and tuned last. Full report: [reports/phase3_baseline/README.md](../reports/phase3_baseline/README.md).
 
-**Headline (validation days, all sensors; frozen pilot baseline, tag `baseline-a-pilot`):**
-- position median 4.0–4.3 m, heading 1.4° / 2.2°, velocity 0.14–0.17 m/s;
-- p95 6.3 m on 2013-01-10, but **66 m on 2013-02-23** (a GPS re-acquisition failure, open problem 1);
-- position NEES 46 / 263 (2 dof, ideal 2): still overconfident (R8 pending);
-- during injected outages, median error grows from 4.0 m to 6.1 m over 120 s, less than NCLT's own wheel+FOG odometry started from a perfect pose (4.4 m).
+**Headline (Baseline A, tag `baseline-a-v1`, frozen `configs/parameters.yaml`):**
+- 22 training days, all sensors: median / p95 2.78 / 6.22 m (pilot 3.09 / 7.71), position NEES 1.92 (pilot 49), 95% coverage 0.945 (pilot 0.14), heading NEES 1.30 (pilot 25), no confident-wrong excursion; the no-GPS band holds at every horizon from 10 to 600 s.
+- Validation days, all sensors: 1.94 / 5.05 m on 2013-01-10 and 2.99 / 5.57 m on 2013-02-23 (pilot 3.98 / 6.32 and 4.30 / 65.9); every D1 / D22 check passes; 3.5 m median error 120 s into an injected outage (pilot 6.1 m).
+- Without GPS: 1.6 m median on 2013-01-10; 43 m on 2013-02-23 (pilot 136 m), from a FOG offset outside its prior that only GPS observes.
 
-*The baseline before the review revisions had a 4.7–5.3 m median; those numbers are in the git history.*
+**The earlier questions 7–12 are resolved:**
+- 7, the lateral constraint: in A. Without it the validation days fail every check.
+- 9, GPS re-acquisition: no time-based recovery and a 15 s settling time (WP3, D23).
+- 10, overconfidence: the measured GPS error model with correlation-aware σ (WP2, D19), plus the dead-reckoning structure fixes (WP1, D8).
+- 11, FOG drift: the bias prior is centred on the measured drift (D7). Without GPS it remains a sensor limitation.
+- 12, compute: goes into Phase 4 planning.
 
-**Important things that changed while building it** (details in the report, section 4):
-1. **Updates applied at their exact timestamps.** Without this, the 0.71 m lever arm on a pitching Segway caused 50° heading drift.
-2. **Two FOG handling bugs found and fixed** (telescoping, extrapolation across 0.1 ms gaps).
-3. **FOG noise taken from the datasheet.**
-4. **Earth-rate compensation:** first off (the data appeared already compensated), then **on** by user decision once the too-tight FOG-bias prior was found to confound that test (section 4a).
+**Decided on 4 December:**
+- **D29:** the noise values stay physical. The WP5 accuracy optimum (−14% median on training days) is left to the learned part. It also failed the excursion check on two training days and was worse on the validation days.
+- **D10:** no zero-velocity updates.
 
-**Decisions needed from you:**
-
-| # | Question | Evidence | My recommendation |
-|---|---|---|---|
-| 7 | **[needs you] Soft non-holonomic constraint in baseline A.** The scope has the lateral no-slip constraint as stage 3 and starts the baseline without it. | Without it: p95 210–240 m, drift ~85 m per 60 s, one training session diverged to km. With it: p95 8.5 m (most days), drift 2–3 m per 60 s. | Include it in A (analytically, fixed sigma), and keep stage 3 as *learned trust* in it |
-| 8 | Wheel scale: **decided in the Phase 1 review** (slow state, chained initialisation from the previous session; first session 1.0) | The prototype state (init 1.054, prior 0.02) drifted to 1.08–1.14 and doubled errors | Implement the chained initialisation, then diagnose the drift (what error it absorbs) before relying on it |
-| 9 | GPS re-acquisition after outages (open problem 1) | 2013-02-23: 64 m jump, then ~6 min rejecting good GPS | Require several mutually consistent fixes after an outage before accepting; consider robust GPS updates |
-| 10 | Correlated GPS error / overconfidence (NEES ≫ 2) | 1 Hz + 5 m helps accuracy but not consistency | Leave to the learned GPS multipliers (Phase 5), or add a 2-state GPS error model to A. Discuss. |
-| 11 | Unexplained FOG drift (+2–4° per 10 min; 27° on 2013-02-23) | Not Earth rate (wrong sign); wider bias prior hurt | Investigate together (FOG documentation, pitch geometry, reference) before Phase 4 |
-| 12 | Compute for Phase 4 | ~2 ms per IMU step per process, ~3–4 min per session | Batch many chunks (B > 1) and/or `torch.compile`; measure in Phase 4 planning |
+**For you:**
+1. **[needs you] Accept Phase 3** (Baseline A as the reference for Phases 4–5).
+2. **Phase 4 planning.** The report's section 5 lists the targets the learned part should address. The main one is the Segway's pitch dynamics: the filter is ~2× overconfident in velocity, pitch and accelerometer biases (RTS check), and a constant noise inflation that covers this buys ~14% on training days but breaks consistency on bad-GPS days.
 
 ## 6. Suggested order for the discussion
 
 1. ~~Phases 1–2: questions 1–5 and the two reports' headline tables.~~ Done; both accepted (section 4a).
-2. Phase 3: questions 7, 9–12 (8 decided), using the Phase 3 report.
-3. Then plan Phase 4 together (not started).
+2. ~~Phase 3: questions 7, 9–12.~~ Resolved in the completion work (section 5).
+3. Phase 3 acceptance, then plan Phase 4 together.

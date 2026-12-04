@@ -39,7 +39,10 @@ def run_session(
     """Run and evaluate one session.
 
     With ``with_scorecard`` the row also holds the Phase 3 scorecard metrics
-    (:mod:`lase.evaluation.scorecard`) and the call returns ``(row, node_arrays)`` for pooling.
+    (:mod:`lase.evaluation.scorecard`) and the call returns ``(row, node_arrays)`` for pooling;
+    with ``return_details`` as well, ``(row, node_arrays, report, estimate, injected spans,
+    natural spans)``. With ``return_details`` alone: ``(row, report, estimate, injected spans,
+    natural spans)``.
 
     Modes: ``gps`` (all sensors), ``outages`` (GPS withheld in the seeded injected windows),
     ``nogps`` (no GPS updates at all). Optionally restrict to a segment
@@ -119,6 +122,8 @@ def run_session(
     if with_scorecard:
         sc_row, nodes = _scorecard(res, ref, streams, cal, t_window, P, run_cfg, spans)
         row.update(sc_row)
+        if return_details:
+            return row, nodes, rep, res.estimate, spans, natural
         return row, nodes
     if return_details:
         return row, rep, res.estimate, spans, natural

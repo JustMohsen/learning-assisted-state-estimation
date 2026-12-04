@@ -1,6 +1,6 @@
 # Phase 3 Completion Plan: the Best Classical ESKF
 
-*Drafted 29 November 2026, after a review of the rushed 14–15 November work. Extends [PHASE_3_BASELINE.md](./PHASE_3_BASELINE.md) (original plan, items 1–8 done) and replaces its items 9–10 (R8, R9) with the work packages below. Decisions and progress go in the [worklog](./PHASE_3_WORKLOG.md). **Status: agreed (29 November 2026). WP0–WP2 done (WP2: 3 December, D20). WP4 done: course not adopted (D21). WP3: D1a numbers agreed (D22), R1 + R2 at 15 s adopted (D23), confirmed on 2013-02-23 (all checks pass); 22-day exit record: all D1 and D22 checks pass. **WP3 done (D26; the consistent-bias residual accepted as known).** WP5 designed (D24 objective, D25 protocol and knobs, D27 targeted-fix rule, D28 sequence); next: trace the failing simulation test, write the WP5 driver, first overnight batch.***
+*Drafted 29 November 2026, after a review of the rushed 14–15 November work. Extends [PHASE_3_BASELINE.md](./PHASE_3_BASELINE.md) (original plan, items 1–8 done) and replaces its items 9–10 (R8, R9) with the work packages below. Decisions and progress go in the [worklog](./PHASE_3_WORKLOG.md). **Status (4 December 2026): all work packages done (WP0–WP7); Phase 3 complete, pending the user's acceptance.** Frozen configuration `configs/parameters.yaml` (D29), tag `baseline-a-v1`; report: [reports/phase3_baseline/README.md](../reports/phase3_baseline/README.md).*
 
 ## 1. Goal
 
@@ -279,12 +279,21 @@ Stages (development days, injected-outage mode; each compared with the current b
 
 Then the finalists: both modes on all 22 training days, the split-half stability check, and the no-GPS band (`scripts/dr_consistency.py`).
 
+*Results (3–4 December; worklog; `reports/phase3_baseline/wp5/`):*
+- **Search** (17 batches, 27 candidates): start priors 0.1 m / 0.15 m/s adopted (no-GPS band score 0.32 → 0.17); Earth rate off 13% worse (D7 confirmed); vertical mode `level`, encoder pitch 0.20 m, gate 0.99 / 0.9999, the bias random walks, lateral and wheel σ not adopted; GPS error σ ×0.7 and accelerometer noise ×5.6 adopted by the tuning rule.
+- **Finalists on 22 days:** the reference passes every D1 / D22 check and the no-GPS band; the search optimum is 13–14% better in median but has 200–227 s confident-wrong excursions on 2012-01-15 and 2012-03-17 and leaves the band.
+- **D29 (user):** the noise values stay physical (GPS σ as measured, accelerometer noise 0.05); the optimum is left to Phase 4. Configuration frozen.
+
 ### WP6. Remaining validation checks (development plan §7)
 
 - **RTS smoother** on the same data (segments; stored F, Q and P). It should do at least as well as the filter, and its residuals show which states the filter estimates poorly. Optional GTSAM cross-check.
 - **Stationary-period check:** no motion beyond what bias explains (shares data analysis with WP1.4).
 - **Simulation re-run** of the final configuration on all scenarios. The realistic-scenario NEES should come down from 10.5.
 - **Pre-existing failure, resolved 3 December (WP5 pre-step):** `test_clean_scenario_tracks_truth` had failed since 15 November. Cause: the 15 November wheel-model change (R2, commit 0ff1ba5) updated the filter (pitch-independent rolling speed) but not the simulator, which kept body-x velocity (v cos(pitch)). Fixed in the simulator, which now also simulates the encoder pitch-rate term (chassis rocking, R_w × pitch rate, 0.24 m), with a test that ties the simulator to the filter's wheel update. Still to do here: refit the realistic scenario's wheel noise (fitted to real residuals that contain the rocking term, so it now partly double-counts it); re-run the Phase 3 report's simulation numbers, which predate the fix.
+- **Results (3–4 December; worklog; `reports/phase3_baseline/wp6/`):**
+  - simulation on the frozen configuration: realistic-scenario NEES 10.5 → 0.69; the realistic wheel noise does not double-count the rocking term (no refit);
+  - stationary periods: heading at rest honest (z RMS 0.41); position creeps ~0.3 m per minute of standstill; no zero-velocity update (D10, user);
+  - RTS smoother: 8–11% more accurate than the filter and consistent; its corrections place the remaining overconfidence in the pitch / vertical channel (velocity, pitch, accelerometer biases, terrain gradient, ~2×), while position and heading are honest.
 
 ### WP7. Final evaluation and acceptance (R9, scope locked)
 
@@ -292,6 +301,7 @@ Then the finalists: both modes on all 22 training days, the split-half stability
 - All 22 training days as full sessions (how often GPS failures occur).
 - Phase 3 report rewritten, REVIEW_PHASES section 5 and the README updated, new tag **`baseline-a-v1`**, user acceptance.
 - `baseline-a-pilot` stays as the record of what the pilots used.
+- **Results (4 December; worklog; `reports/phase3_baseline/wp7/`):** all sensors 1.94 / 5.05 m (2013-01-10) and 2.99 / 5.57 m (2013-02-23; pilot p95 65.9 m), NEES 1.51, cov95 0.99, every D1 / D22 check passes on both days; injected outages pass too (3.5 m median 120 s into an outage); no GPS 1.6 m median on 2013-01-10 and 43 m on 2013-02-23 (FOG offset outside its prior). The WP5 optimum is worse than the baseline on these days. All 22 training days as full sessions: the WP5 finalists' `reference` run (no confident-wrong excursion; at most 14 good fixes locked out).
 
 ## 5. Order and rough cost
 
@@ -322,7 +332,7 @@ All bands are parameters in `configs/parameters.yaml` (`evaluation.acceptance`, 
 | D7 | **Earth rate vs FOG drift** (30 November; worklog) | **Agreed:** keep the Earth-rate compensation (physics; also right for the MEMS gyros) and centre the FOG-bias prior on the mean drift measured on the training days, with a data-driven σ (heading NEES ≈ 1). Measured as the filter's effective drift without GPS (1 December): mean +8.5°/h, σ 7.8°/h (the raw FOG taken as yaw gives +14.3°/h, which over-corrects). Correct whether the offset is a double removal upstream or a true unit bias (indistinguishable at one latitude). New parameter: FOG-bias prior mean. |
 | D8 | **WP1 structure fixes** (30 November) | **Agreed:** `heading_consider` and `position_consider` are on by default (wheel and constraint updates leave world yaw, the FOG bias and position unchanged). |
 | D9 | **Wheel gate** (30 November) | **Agreed:** keep the chi-square gate, with a rejection-run limit `wheel.gate_max_reject_s`: after that long of consecutive gate failures, readings are accepted until one passes again (0 = no gate, null = classic gate). Value 0.25 s from the rejection-run statistics (1 December; worklog). |
-| D10 | **Zero-velocity updates** (30 November) | **Agreed:** deferred; the WP6 stationary-period check decides whether they are needed. |
+| D10 | **Zero-velocity updates** (30 November; decided 4 December) | **Agreed:** deferred to the WP6 stationary-period check. **Decided 4 December (user):** no zero-velocity updates and no change to the standstill behaviour in Phase 3, even if the estimate drifts at stops; the stationary check is reported as it is (a known limitation, for Phase 4). |
 | D11 | **WP5 tuning method** (30 November) | **Agreed:** coordinate search, guided by the scorecard's whiteness diagnostics; autocovariance least-squares not added. |
 | D12 | **WP1 acceptance** (2 December) | **Agreed:** WP1 done. The slight under-confidence at 10–120 s (start priors) is tuned in WP5. |
 | D13 | **WP2 candidates** (2 December) | **Agreed:** always run A (white, control), A2 (decimation), B (correlation-aware σ) and C (Gauss–Markov states). D (robust) and E (σ by satellite count) run only if the WP2.1 data justify them. |
@@ -341,3 +351,4 @@ All bands are parameters in `configs/parameters.yaml` (`evaluation.acceptance`, 
 | D26 | **WP3 acceptance** (3 December) | **Agreed:** WP3 done. All D1 and D22 checks pass on the 22 training days (mean NEES 1.88, cov95 0.95, no excursion, at most 14 good fixes rejected in one run) and on 2013-02-23 (p95 65.3 → 5.6 m). The consistent-bias re-acquisition (item 3c, 2012-03-17) is not pursued and is recorded as a known limitation. |
 | D27 | **Targeted-fix rule** (3 December) | **Agreed:** a structural change aimed at specific events is adopted if the pooled J improves, no session worsens by more than 1%, and every target session improves, with the D1 and D22 constraints; the tuning rule (D24) stays for knobs. |
 | D28 | **WP5 sequence and search order** (3 December) | **Agreed:** trace the failing simulation test, then a driver that runs the coordinate search unattended. Stages: reference (+ start priors, short runs) → Earth rate, vertical mode, encoder pitch → GPS σ multiplier → GPS gate → process noise → lateral-constraint and wheel σ → second pass on the coupled groups (GPS σ with process noise; the dead-reckoning group). |
+| D29 | **WP5 result: honest noise values** (4 December) | **Agreed:** the Phase 3 baseline keeps the measured GPS error model (WP2.1, multiplier 1.0) and the accelerometer noise density 0.05, even though the search's optimum (GPS sigma x0.7, accelerometer noise x5.6 = 0.28) is ~15% more accurate on the development days: the noise values are not tuned for accuracy, and the learned part of the project (Phase 4) is to learn this. The sensor's own accelerometer white noise (2-5e-4 m/s^2/sqrt(Hz) at rest) is far below 0.05, but the process noise also covers unmodelled motion (Segway balancing, 50 Hz sampling); x0.5 already failed the lock-out check. Start priors 0.1 m / 0.15 m/s (chosen on the no-GPS consistency band) adopted. Frozen configuration = `configs/parameters.yaml` (the WP5 `reference` finalist). |

@@ -1,0 +1,333 @@
+{
+ "dates": [
+  "2013-01-10",
+  "2013-02-23"
+ ],
+ "configurations": {
+  "baseline": {
+   "modes": [
+    "gps",
+    "outages",
+    "nogps"
+   ],
+   "filter": {
+    "name": "eskf-baseline",
+    "noise": {
+     "acc_noise_density": 0.05,
+     "gyr_noise_density": 0.002,
+     "fog_angle_random_walk": 2e-05,
+     "acc_bias_rw": 0.0001,
+     "gyr_bias_rw": 1e-05,
+     "fog_bias_rw": 1e-06,
+     "wheel_scale_rw": 0.0
+    },
+    "prior": {
+     "pos_m": 0.1,
+     "vel_mps": 0.15,
+     "att_rad": [
+      0.02,
+      0.02,
+      0.02
+     ],
+     "acc_bias_mps2": 0.1,
+     "gyr_bias_radps": 0.01,
+     "fog_bias_radps": 3.8e-05,
+     "fog_bias_mean_radps": 4.12e-05,
+     "wheel_scale": 0.0044
+    },
+    "wheel": {
+     "enabled": true,
+     "sigma_mps": 0.15,
+     "speed_scale": null,
+     "scale_trend_enabled": true,
+     "scale_trend_ref_date": "2012-01-01",
+     "scale_trend_intercept": 1.04409,
+     "scale_trend_per_year": 0.03268,
+     "scale_consider": true,
+     "gate_prob": 0.999,
+     "gate_max_reject_s": 0.25,
+     "encoder_pitch_coef_m": 0.24
+    },
+    "nonholonomic": {
+     "enabled": true,
+     "sigma_lateral_mps": 0.2,
+     "vertical_mode": "grade",
+     "grade_prior_sigma": 0.05,
+     "grade_rw_per_sqrt_m": 0.01,
+     "sigma_vertical_mps": 0.1,
+     "gate_prob": 0.999
+    },
+    "gnss": {
+     "enabled": true,
+     "sigma_m": 5.0,
+     "gate_prob": 0.999,
+     "skip_held": true,
+     "recovery_enabled": false,
+     "recovery_after_s": 300.0,
+     "recovery_pos_sigma_m": 30.0,
+     "recovery_min_rejections": 5,
+     "reacq_enabled": true,
+     "reacq_trigger_s": 5.0,
+     "reacq_min_fixes": 5,
+     "reacq_window_s": 10.0,
+     "reacq_consistency_m": 5.0,
+     "reacq_max_offset_m": 10.0,
+     "reacq_offset_growth_mps": 0.1,
+     "reacq_settle_s": 15.0,
+     "min_interval_s": 1.0,
+     "latency_s": 1.15,
+     "error_state": false,
+     "corr_sigma": true,
+     "error_gm_sigma_m": 2.55,
+     "error_gm_tau_s": 23.0,
+     "error_gm_slow_sigma_m": 1.39,
+     "error_gm_slow_tau_s": 950.0,
+     "error_white_sigma_m": 0.3,
+     "course_enabled": false,
+     "course_sigma_deg": 7.0,
+     "course_tau_s": 3.5,
+     "course_min_speed_mps": 1.0,
+     "course_gate_prob": 0.999
+    },
+    "wheel_scale_chain": {
+     "enabled": false,
+     "first_value": 1.0,
+     "first_sigma": 0.05,
+     "sigma_floor": 0.005,
+     "sigma_growth_per_day": 0.0005
+    },
+    "fog_handling": {
+     "max_extrapolation_s": 0.05,
+     "extrapolation_baseline_s": 0.02
+    },
+    "init": {
+     "start_offset_s": 1.0
+    },
+    "use_fog": true,
+    "earth_rotation": true,
+    "heading_consider": true,
+    "position_consider": true,
+    "output_every": 1
+   }
+  },
+  "baseline-no-nhc": {
+   "modes": [
+    "gps",
+    "outages",
+    "nogps"
+   ],
+   "filter": {
+    "name": "eskf-baseline-no-nhc",
+    "noise": {
+     "acc_noise_density": 0.05,
+     "gyr_noise_density": 0.002,
+     "fog_angle_random_walk": 2e-05,
+     "acc_bias_rw": 0.0001,
+     "gyr_bias_rw": 1e-05,
+     "fog_bias_rw": 1e-06,
+     "wheel_scale_rw": 0.0
+    },
+    "prior": {
+     "pos_m": 0.1,
+     "vel_mps": 0.15,
+     "att_rad": [
+      0.02,
+      0.02,
+      0.02
+     ],
+     "acc_bias_mps2": 0.1,
+     "gyr_bias_radps": 0.01,
+     "fog_bias_radps": 3.8e-05,
+     "fog_bias_mean_radps": 4.12e-05,
+     "wheel_scale": 0.0044
+    },
+    "wheel": {
+     "enabled": true,
+     "sigma_mps": 0.15,
+     "speed_scale": null,
+     "scale_trend_enabled": true,
+     "scale_trend_ref_date": "2012-01-01",
+     "scale_trend_intercept": 1.04409,
+     "scale_trend_per_year": 0.03268,
+     "scale_consider": true,
+     "gate_prob": 0.999,
+     "gate_max_reject_s": 0.25,
+     "encoder_pitch_coef_m": 0.24
+    },
+    "nonholonomic": {
+     "enabled": false,
+     "sigma_lateral_mps": 0.2,
+     "vertical_mode": "grade",
+     "grade_prior_sigma": 0.05,
+     "grade_rw_per_sqrt_m": 0.01,
+     "sigma_vertical_mps": 0.1,
+     "gate_prob": 0.999
+    },
+    "gnss": {
+     "enabled": true,
+     "sigma_m": 5.0,
+     "gate_prob": 0.999,
+     "skip_held": true,
+     "recovery_enabled": false,
+     "recovery_after_s": 300.0,
+     "recovery_pos_sigma_m": 30.0,
+     "recovery_min_rejections": 5,
+     "reacq_enabled": true,
+     "reacq_trigger_s": 5.0,
+     "reacq_min_fixes": 5,
+     "reacq_window_s": 10.0,
+     "reacq_consistency_m": 5.0,
+     "reacq_max_offset_m": 10.0,
+     "reacq_offset_growth_mps": 0.1,
+     "reacq_settle_s": 15.0,
+     "min_interval_s": 1.0,
+     "latency_s": 1.15,
+     "error_state": false,
+     "corr_sigma": true,
+     "error_gm_sigma_m": 2.55,
+     "error_gm_tau_s": 23.0,
+     "error_gm_slow_sigma_m": 1.39,
+     "error_gm_slow_tau_s": 950.0,
+     "error_white_sigma_m": 0.3,
+     "course_enabled": false,
+     "course_sigma_deg": 7.0,
+     "course_tau_s": 3.5,
+     "course_min_speed_mps": 1.0,
+     "course_gate_prob": 0.999
+    },
+    "wheel_scale_chain": {
+     "enabled": false,
+     "first_value": 1.0,
+     "first_sigma": 0.05,
+     "sigma_floor": 0.005,
+     "sigma_growth_per_day": 0.0005
+    },
+    "fog_handling": {
+     "max_extrapolation_s": 0.05,
+     "extrapolation_baseline_s": 0.02
+    },
+    "init": {
+     "start_offset_s": 1.0
+    },
+    "use_fog": true,
+    "earth_rotation": true,
+    "heading_consider": true,
+    "position_consider": true,
+    "output_every": 1
+   }
+  },
+  "wp5-tuned": {
+   "modes": [
+    "gps",
+    "outages"
+   ],
+   "filter": {
+    "name": "eskf-baseline",
+    "noise": {
+     "acc_noise_density": 0.27999999999999997,
+     "gyr_noise_density": 0.002,
+     "fog_angle_random_walk": 2e-05,
+     "acc_bias_rw": 0.0001,
+     "gyr_bias_rw": 1e-05,
+     "fog_bias_rw": 1e-06,
+     "wheel_scale_rw": 0.0
+    },
+    "prior": {
+     "pos_m": 0.1,
+     "vel_mps": 0.15,
+     "att_rad": [
+      0.02,
+      0.02,
+      0.02
+     ],
+     "acc_bias_mps2": 0.1,
+     "gyr_bias_radps": 0.01,
+     "fog_bias_radps": 3.8e-05,
+     "fog_bias_mean_radps": 4.12e-05,
+     "wheel_scale": 0.0044
+    },
+    "wheel": {
+     "enabled": true,
+     "sigma_mps": 0.15,
+     "speed_scale": null,
+     "scale_trend_enabled": true,
+     "scale_trend_ref_date": "2012-01-01",
+     "scale_trend_intercept": 1.04409,
+     "scale_trend_per_year": 0.03268,
+     "scale_consider": true,
+     "gate_prob": 0.999,
+     "gate_max_reject_s": 0.25,
+     "encoder_pitch_coef_m": 0.24
+    },
+    "nonholonomic": {
+     "enabled": true,
+     "sigma_lateral_mps": 0.2,
+     "vertical_mode": "grade",
+     "grade_prior_sigma": 0.05,
+     "grade_rw_per_sqrt_m": 0.01,
+     "sigma_vertical_mps": 0.1,
+     "gate_prob": 0.999
+    },
+    "gnss": {
+     "enabled": true,
+     "sigma_m": 5.0,
+     "gate_prob": 0.999,
+     "skip_held": true,
+     "recovery_enabled": false,
+     "recovery_after_s": 300.0,
+     "recovery_pos_sigma_m": 30.0,
+     "recovery_min_rejections": 5,
+     "reacq_enabled": true,
+     "reacq_trigger_s": 5.0,
+     "reacq_min_fixes": 5,
+     "reacq_window_s": 10.0,
+     "reacq_consistency_m": 5.0,
+     "reacq_max_offset_m": 10.0,
+     "reacq_offset_growth_mps": 0.1,
+     "reacq_settle_s": 15.0,
+     "min_interval_s": 1.0,
+     "latency_s": 1.15,
+     "error_state": false,
+     "corr_sigma": true,
+     "error_gm_sigma_m": 1.7849999999999997,
+     "error_gm_tau_s": 23.0,
+     "error_gm_slow_sigma_m": 0.9729999999999999,
+     "error_gm_slow_tau_s": 950.0,
+     "error_white_sigma_m": 0.21,
+     "course_enabled": false,
+     "course_sigma_deg": 7.0,
+     "course_tau_s": 3.5,
+     "course_min_speed_mps": 1.0,
+     "course_gate_prob": 0.999
+    },
+    "wheel_scale_chain": {
+     "enabled": false,
+     "first_value": 1.0,
+     "first_sigma": 0.05,
+     "sigma_floor": 0.005,
+     "sigma_growth_per_day": 0.0005
+    },
+    "fog_handling": {
+     "max_extrapolation_s": 0.05,
+     "extrapolation_baseline_s": 0.02
+    },
+    "init": {
+     "start_offset_s": 1.0
+    },
+    "use_fog": true,
+    "earth_rotation": true,
+    "heading_consider": true,
+    "position_consider": true,
+    "output_every": 1
+   }
+  }
+ },
+ "tuned_overrides": "reports/phase3_baseline/wp5/final_overrides.yaml",
+ "smoke": false,
+ "git": {
+  "commit": "4902fb7337011782a4318e3af13df89757ea0e76",
+  "dirty": true
+ },
+ "started": "2026-12-04 09:18:59",
+ "minutes": 14.4
+}
