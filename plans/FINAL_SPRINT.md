@@ -62,3 +62,4 @@
 - 05:39: Phase 4 pipeline done. The no-GPS band is in band; the validation days pass every check (accuracy ≈ A); RTS shows the pitch block honest (velocity 1.9 → 0.9, pitch 2.1 → 0.9, accelerometer bias 2.4 → 1.1–1.3), with the vertical channel worse (down position 1.3 → 2.5).
 - 05:40: the chain merged `phase5-beta` into main (c2e1b51, pushed). C training started (9 streams, ~25 s per step).
 - 05:50: Phase 4 beta report completed; README and plan statuses updated.
+- 05:55: C training at ~70 s per step. Swap traced to the training autograd graph (1.8–3.2 GB per 40 s chunk × 9 workers on 16 GB; B had the same). Freed ~3 GB by stopping 9 orphaned workers from 15 November. Training continues unchanged (same protocol as B).

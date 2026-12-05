@@ -151,6 +151,8 @@ GPS mode is shown; outage mode is nearly identical (`summary.md`).
 5. **Training converged early.** Checkpoints from step 50 to 211 are within 0.015 in J, so 400 steps weren't needed.
 6. **Compute:**
    - 75 s per step with 9 workers at background priority.
+   - Measured afterwards, a training worker's memory is the autograd graph of its 40 s chunk, 1.8–3.2 GB. Session loading is only 0.4 GB. So 9 workers need ~27 GB on this 16 GB laptop and page, which roughly doubles the step time.
+   - A full Phase 4 needs gradient checkpointing, shorter chunks, or fewer parallel streams.
    - Evaluation dominates the night: about 30 min per selection checkpoint, 81 min for 22 days × 2 modes, at full priority with 10 workers.
 
 ## Keep / change for a full Phase 4
