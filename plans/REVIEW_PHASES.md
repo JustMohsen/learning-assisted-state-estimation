@@ -152,6 +152,26 @@ The November pilot (tag `baseline-a-pilot`) was accurate-ish but overconfident (
 1. ~~Accept Phase 3~~ **Accepted (4 December 2026):** Baseline A (`baseline-a-v1`) is the reference for Phases 4–5.
 2. **Phase 4 planning.** The report's section 5 lists the targets the learned part should address. The main one is the Segway's pitch dynamics: the filter is ~2× overconfident in velocity, pitch and accelerometer biases (RTS check), and a constant noise inflation that covers this buys ~14% on training days but breaks consistency on bad-GPS days.
 
+## 5a. Phases 4, 5 and 7: one-day betas and the final comparison (5 December 2026)
+
+- **Phase 4 beta (method B), accepted.** 10 noise constants were learned with objective v2.
+  - It passes the rule on 22 days (J 0.934 / 0.937) and stays in the no-GPS band.
+  - On the validation days it passes every check, with accuracy about A's.
+  - The pitch block becomes honest by the RTS check.
+
+  Report: [reports/phase4_beta/README.md](../reports/phase4_beta/README.md).
+- **Phase 5 beta (method C), not accepted.** It is a context GRU on top of B.
+  - It passes the rule on the training days against A and B.
+  - It misses the no-GPS band by 0.0004, and the validation days show no gain.
+
+  Report: [reports/phase5_beta/README.md](../reports/phase5_beta/README.md).
+- **Phase 6:** skipped (user decision).
+- **Phase 7, final comparison.** A, B and C ran once on the test days.
+  - All pass every check, and accuracy is tied.
+  - Learned gains don't transfer to held-out days.
+
+  Report: [reports/phase7_final/README.md](../reports/phase7_final/README.md). Sprint log: [FINAL_SPRINT.md](./FINAL_SPRINT.md).
+
 ## 6. Suggested order for the discussion
 
 1. ~~Phases 1–2: questions 1–5 and the two reports' headline tables.~~ Done; both accepted (section 4a).
