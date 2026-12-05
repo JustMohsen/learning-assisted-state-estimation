@@ -27,7 +27,7 @@ C starts from the frozen B and is trained exactly like B: same days, streams, ch
   - accelerometer noise in body x and y.
 - **Start:** an untrained C equals B exactly. A unit test checks this, and a real-data check through `run_session` agrees to 6 decimals in all three modes.
 - **Hidden state:** each 40 s block gets its GRU state from the preceding 30 s of features, in training and evaluation alike. A unit test checks that evaluation blocks equal training chunks.
-- **Evaluation:** `filter.learned_model` names the saved model, so every Phase 3 tool scores C unchanged. About 3,400 parameters; the network adds ~2–3 s per 80 min session.
+- **Evaluation:** `filter.learned_model` names the saved model, so every Phase 3 tool scores C unchanged. 4,965 parameters; the network adds ~2–3 s per 80 min session.
 
 ## Training
 
