@@ -37,7 +37,7 @@
 - [x] Plan, `plans/PHASE_5_BETA.md`: a short version of DEVELOPMENT_PLAN §9.
 - [x] Code and tests (branch `phase5-beta`, e4472f5; 180 unit tests pass).
 - [x] Smoke run: 1 day x 3 steps, ~18 s per step, 3.9 GB peak per worker.
-- [ ] Training.
+- [x] Training: 190 steps in 3.5 h (cap), ~66 s per step.
 - [ ] Evaluation by the same rule as B.
 - [ ] Report. Commit and push.
 
@@ -63,3 +63,4 @@
 - 05:40: the chain merged `phase5-beta` into main (c2e1b51, pushed). C training started (9 streams, ~25 s per step).
 - 05:50: Phase 4 beta report completed; README and plan statuses updated.
 - 05:55: C training at ~70 s per step. Swap traced to the training autograd graph (1.8–3.2 GB per 40 s chunk × 9 workers on 16 GB; B had the same). Freed ~3 GB by stopping 9 orphaned workers from 15 November. Training continues unchanged (same protocol as B).
+- 09:11: C training done (190 steps). Mean shift over B: accelerometer σ ×1.09–1.14, measurement σ −2–4%. Context std of u is ~0.1–0.2. Evaluation started (22 days × 2 modes, ~85 min).

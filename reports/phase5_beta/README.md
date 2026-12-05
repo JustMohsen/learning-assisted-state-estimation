@@ -2,7 +2,7 @@
 
 *5 December 2026. Plan: [plans/PHASE_5_BETA.md](../../plans/PHASE_5_BETA.md). Code: `src/lase/learning/cnet.py`, `src/lase/training/c_beta.py`, `scripts/phase5_beta.py`. Judged against A v1 and the Phase 4 beta B by the agreed rule.*
 
-> **Status:** draft (06:45). Training is running; the evaluation follows automatically (`reports/phase5_beta/chain.sh`).
+> **Status:** draft (09:45). Training is done; the evaluation is running (`reports/phase5_beta/chain.sh`).
 
 ## The question
 
@@ -36,4 +36,19 @@ C starts from the frozen B and is trained exactly like B: same days, streams, ch
   - Up to 300 steps or 3.5 h.
 - **Memory:** the training autograd graph needs 1.8–3.2 GB per worker, so 9 workers page on 16 GB at ~65 s per step, as B did.
 
-*Results pending.*
+### What C learned (190 steps in 3.5 h, the time cap)
+
+Each entry is the log variance multiplier u relative to B: the mean over chunks / the standard deviation within a chunk (context). Multiplier = e^u, σ factor = e^{u/2}.
+
+| Steps | GPS | Wheel | Lateral | Accelerometer x | Accelerometer y |
+|---|---|---|---|---|---|
+| 0–25 | −0.09 / 0.01 | −0.09 / 0.02 | −0.02 / 0.01 | +0.14 / 0.01 | +0.21 / 0.01 |
+| 50–100 | −0.04 / 0.02 | −0.04 / 0.06 | −0.01 / 0.07 | +0.20 / 0.05 | +0.26 / 0.14 |
+| 150–190 | −0.06 / 0.02 | −0.08 / 0.09 | −0.04 / 0.09 | +0.17 / 0.10 | +0.26 / 0.18 |
+
+- **Global shift (not context):** C raises accelerometer noise a little above B (σ ×1.09 x, ×1.14 y), where B's anchor penalty was binding. It lowers the measurement σ slightly (2–4%).
+- **Context:** the within-chunk variation grew steadily through training, to ~0.2 on accelerometer y and ~0.1 on wheel and lateral. So the network modulates the noise with the driving situation, within a moderate range (σ factor about ×0.9–1.1).
+- **Outage awareness:** C sets GPS u around −0.12 when fixes are present and about 0 in outage chunks, where GPS has no effect. That shows it recognises outages from the GPS-recency features.
+- **Training quality:** the 5-dof output d² stays at 8–10, like B's, so C doesn't change overall honesty during training.
+
+*Evaluation pending (22 days, band, validation; then Phase 7).*
