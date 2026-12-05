@@ -95,7 +95,12 @@ def _worker(args: tuple[dt.date, str, Parameters, float, float, float | None]) -
         s = withhold_gps(streams, [(a, b) for a, b in planned if a > earliest and b < t_end])
     t0 = ic.t_us + int(ev.score_start_after_init_s * 1e6)
     sm = SegmentSmoother(segments_for(t0, t_end, seg_s), l_imu=params.l_imu.numpy())
-    run_filter(s, ic, cfg, params, t_end_us=t_end, recorder=sm)
+    fn = None
+    if cfg.learned_model is not None:  # method C (Phase 5)
+        from lase.learning.cnet import learned_fn_for
+
+        fn = learned_fn_for(cfg, s, False, ic.t_us, t_end)
+    run_filter(s, ic, cfg, params, t_end_us=t_end, recorder=sm, learned_fn=fn)
     segs = sm.finish()
     row: dict[str, Any] = {"date": date.isoformat(), "mode": mode, "segments": len(segs)}
     pools: dict[str, list[np.ndarray]] = {k: [] for k in ("f_all", "s_all", "f_in", "s_in")}
