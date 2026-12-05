@@ -2,7 +2,7 @@
 
 *5 December 2026. Plan: [plans/PHASE_5_BETA.md](../../plans/PHASE_5_BETA.md). Code: `src/lase/learning/cnet.py`, `src/lase/training/c_beta.py`, `scripts/phase5_beta.py`. Judged against A v1 and the Phase 4 beta B by the agreed rule.*
 
-> **Status:** draft (09:45). Training is done; the evaluation is running (`reports/phase5_beta/chain.sh`).
+> **Status:** evaluation done (11:05); the RTS check is pending.
 
 ## The question
 
@@ -74,4 +74,38 @@ Each entry is the log variance multiplier u relative to B: the mean over chunks 
 - **A first short excursion appears** (3.6 s and 10.8 s, far inside the D22 limit).
 - **Caveat:** 9 of the 22 days are C's (and B's) training days, and the network has ~5k parameters. The validation days, and Phase 7's test days, check whether the context gain generalises.
 
-*No-GPS band and validation days: pending.*
+### No-GPS dead-reckoning band (D1: every z within 0.7–1.5; 22 days × 4 starts)
+
+| | Score | In band | z min | z max |
+|---|---|---|---|---|
+| A v1 | 0.114 | yes | 0.83 | 1.33 |
+| B | 0.128 | yes | 0.72 | 1.15 |
+| C | 0.136 | **no (by 0.0004)** | **0.6996** | 1.15 |
+
+C's cross-track z at the 10 s horizon is 0.6996, just under the 0.7 floor. It errs on the conservative side (B: 0.727). By the agreed rule it is a fail, though a marginal one, in the safe direction.
+
+### Validation days (never used for fitting or selection)
+
+| Day | Mode | Median A / B / C (m) | p95 A / B / C (m) | 120 s outage error A / B / C (m) | NEES A / B / C | Checks |
+|---|---|---|---|---|---|---|
+| 2013-01-10 | GPS | 1.94 / 1.96 / **2.24** | 5.05 / 4.82 / 5.02 | – | 1.18 / 1.06 / 1.24 | all pass (A, B, C) |
+| 2013-01-10 | Outages | 1.48 / 1.43 / 1.44 | 3.65 / 3.37 / 3.63 | 2.47 / 2.23 / **2.14** | 0.93 / 0.77 / 0.91 | all pass |
+| 2013-02-23 | GPS | 2.99 / 3.03 / 3.06 | 5.57 / 5.53 / **5.41** | – | 1.58 / 1.81 / 1.98 | all pass |
+| 2013-02-23 | Outages | 2.75 / 2.86 / 2.93 | 5.45 / 5.47 / 5.45 | 3.59 / 3.95 / 3.97 | 1.37 / 1.57 / 1.73 | all pass |
+
+- **Robustness holds:** C passes every consistency and GPS-robustness check on both days.
+- **The training-day gain doesn't carry over:**
+  - C has the highest median on 3 of 4 rows, by +15% against A in GPS mode on the clean day.
+  - It is best on a few tails: p95 on 2013-02-23 in GPS mode, and the 120 s outage error on the clean day.
+  - Its NEES creeps up on the GPS-failure day (1.98).
+
+## Verdict: not accepted (beta)
+
+- **Training days:** C beats A (J 0.90) and B (J 0.96) by the rule.
+- **But the rest of the rule isn't met:**
+  - it misses the no-GPS band by 0.0004 (conservative);
+  - the validation days show no gain, with a worse median than A and B.
+- **Most likely reading:** the context mapping fits the training days' situations and doesn't transfer to the 2013 validation days. Overfitting with ~5k parameters on 9 days and one seed, or a seasonal shift (all training days are from 2012), would both give this.
+- **Answer to the central question at beta scope:** *on held-out days, context adaptation did not beat the best fixed settings.* Phase 7's test days are the final word, and two of them are from 2012.
+
+*RTS check: pending.*

@@ -1,0 +1,36 @@
+{
+ "base": "reports/phase4_beta/finalists/beta-b/override.yaml",
+ "model": "reports/phase5_beta/model.pt",
+ "train_days": [
+  "2012-01-08",
+  "2012-02-02",
+  "2012-02-05",
+  "2012-02-19",
+  "2012-03-25",
+  "2012-05-11",
+  "2012-08-04",
+  "2012-09-28",
+  "2012-12-01"
+ ],
+ "git": {
+  "commit": "7222db0e59ad95a4342014e18f0d0949d5f8ebf2",
+  "dirty": true
+ },
+ "written": "2026-12-05 11:00:42",
+ "c_beta": {
+  "base_override": "reports/phase4_beta/finalists/beta-b/override.yaml",
+  "hidden": 32,
+  "mult_bound": 4.0,
+  "grid_hz": 10.0,
+  "gru_warmup_s": 30.0,
+  "output_sigma": 0.7,
+  "output_penalty_weight": 1.0,
+  "seed": 0,
+  "steps": 300,
+  "max_train_hours": 3.5,
+  "lr": 0.003,
+  "warmup_steps": 5,
+  "lr_final": 0.0001,
+  "checkpoint_every": 25
+ }
+}

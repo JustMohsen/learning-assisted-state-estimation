@@ -38,7 +38,7 @@
 - [x] Code and tests (branch `phase5-beta`, e4472f5; 180 unit tests pass).
 - [x] Smoke run: 1 day x 3 steps, ~18 s per step, 3.9 GB peak per worker.
 - [x] Training: 190 steps in 3.5 h (cap), ~66 s per step.
-- [ ] Evaluation by the same rule as B.
+- [x] Evaluation by the same rule as B.
 - [ ] Report. Commit and push.
 
 ### Phase 7: final comparison
@@ -65,3 +65,4 @@
 - 05:55: C training at ~70 s per step. Swap traced to the training autograd graph (1.8–3.2 GB per 40 s chunk × 9 workers on 16 GB; B had the same). Freed ~3 GB by stopping 9 orphaned workers from 15 November. Training continues unchanged (same protocol as B).
 - 09:11: C training done (190 steps). Mean shift over B: accelerometer σ ×1.09–1.14, measurement σ −2–4%. Context std of u is ~0.1–0.2. Evaluation started (22 days × 2 modes, ~85 min).
 - 10:33: C on 22 days passes the rule against A (J 0.900 GPS / 0.910 outages) and against B (0.964 / 0.971, 18/22 days each), with all checks passing. The no-GPS band and validation days follow.
+- 11:00: C's no-GPS band misses by 0.0004 (cross-track z 0.6996 at 10 s, conservative). The validation days pass every check, but the median is worse than A and B (GPS on 2013-01-10: 2.24 vs 1.94 / 1.96 m). Verdict: C not accepted at beta scope; the training-day gain doesn't transfer. Phase 7 started (11:00).
