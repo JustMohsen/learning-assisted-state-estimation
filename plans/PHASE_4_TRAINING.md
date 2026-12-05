@@ -2,6 +2,8 @@
 
 *Detailed plan for Phase 4 of [DEVELOPMENT_PLAN.md](../DEVELOPMENT_PLAN.md). Written 15 November 2026 with the user. Builds on the Phase 3 analytical baseline (method A).*
 
+**Status (5 December 2026):** done as a one-day beta ([PHASE_4_BETA.md](./PHASE_4_BETA.md), report [reports/phase4_beta/README.md](../reports/phase4_beta/README.md)). B passes the §1b rule on all 22 training days in both modes and makes the pitch block honest. The full plan below stays the reference for a later, proper Phase 4; the beta's keep/change list says what to carry over.
+
 **4 December 2026:** the full plan was estimated at 2–5 weeks. A one-day **Phase 4 beta** runs first: [PHASE_4_BETA.md](./PHASE_4_BETA.md).
 
 ## 1. Purpose

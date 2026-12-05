@@ -23,15 +23,15 @@
 
 ### Phase 4 beta
 - [x] Training: 211 steps at the 4.5 h cap (00:18).
-- [ ] Night pipeline (`reports/phase4_beta/beta.sh`, running since 01:45 at full priority with 10 workers): selection → 22 days → band → validation → RTS → summary. The test step is a no-op without `--phase7`.
-- [ ] Phase 4 beta report, `reports/phase4_beta/README.md`:
+- [x] Night pipeline (`reports/phase4_beta/beta.sh`, running since 01:45 at full priority with 10 workers): selection → 22 days → band → validation → RTS → summary. The test step is a no-op without `--phase7`.
+- [x] Phase 4 beta report, `reports/phase4_beta/README.md`:
   - learned values;
   - B vs A by the §1b rule;
   - validation days;
   - pitch-block RTS z;
   - learnings;
   - keep/change list.
-- [ ] Update the plans (PHASE_4_BETA, PHASE_4_TRAINING status) and the README status. Commit and push.
+- [x] Update the plans (PHASE_4_BETA, PHASE_4_TRAINING status) and the README status. Commit and push.
 
 ### Phase 5 beta (method C), highest ROI
 - [x] Plan, `plans/PHASE_5_BETA.md`: a short version of DEVELOPMENT_PLAN §9.
@@ -59,3 +59,6 @@
 - **User (02:55):** commit and push after each work item; don't leave changes uncommitted for long.
 - 03:14: Phase 4 selection done. All 4 checkpoints pass every check on the 8 development days. Chosen: **step 100**, J 0.946 (GPS mode 0.946, 7/8 days, median −5.1%; outage mode 0.947, 6/8 days). B's 22-day evaluation started.
 - 04:35: B on all 22 training days passes the rule in both modes: J 0.934 in GPS mode (20/22 days, median −6.7%, NEES 1.92 → 1.73) and 0.937 in outage mode (19/22), with all D1/D22 checks passing. Committed (1845d3d). The no-GPS band and validation days follow.
+- 05:39: Phase 4 pipeline done. The no-GPS band is in band; the validation days pass every check (accuracy ≈ A); RTS shows the pitch block honest (velocity 1.9 → 0.9, pitch 2.1 → 0.9, accelerometer bias 2.4 → 1.1–1.3), with the vertical channel worse (down position 1.3 → 2.5).
+- 05:40: the chain merged `phase5-beta` into main (c2e1b51, pushed). C training started (9 streams, ~25 s per step).
+- 05:50: Phase 4 beta report completed; README and plan statuses updated.

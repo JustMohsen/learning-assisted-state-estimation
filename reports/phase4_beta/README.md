@@ -2,7 +2,23 @@
 
 *4–5 December 2026. Plan: [plans/PHASE_4_BETA.md](../../plans/PHASE_4_BETA.md). Code: `scripts/phase4_beta.py`, `src/lase/training/beta.py`. Judged by the agreed rule (PHASE_4_TRAINING.md §1b) against baseline A v1 (`baseline-a-v1`).*
 
-> **Status:** draft, 03:45. Final for training, learned values and selection. The 22-day, no-GPS band, validation and RTS results are pending (night pipeline).
+## Verdict: accepted as method B (beta scope)
+
+- **It passes the agreed rule.** On all 22 training days, in both modes:
+  - J is 0.934 in GPS mode (20/22 days better) and 0.937 in outage mode (19/22);
+  - the median falls by 6.7%;
+  - every D1 consistency and D22 GPS-robustness check passes.
+
+  B also stays inside the no-GPS band and passes every check on both validation days. It is the first learned configuration in the project to do so; the re-based pilot failed D1 and D22.
+- **The main target is met: the pitch block is honest.** RTS z, ideal ~1:
+  - velocity 1.9 → 0.9;
+  - roll / pitch 1.5 / 2.1 → 0.8 / 0.9;
+  - accelerometer bias x / y 2.4 → 1.3 / 1.1;
+  - grade north 2.2 → 1.7.
+- **Caveats:**
+  - On the 2 validation days, accuracy is about A's: better on the clean day, slightly worse on the GPS-failure day.
+  - The vertical channel is now more overconfident: z of down position 1.3 → 2.5, down velocity 1.2 → 1.7.
+  - The gyro-z bias is still overconfident (4.9 → 2.8).
 
 ## What B is
 
@@ -71,7 +87,7 @@ Checkpoint 100:
 
 Full tables: [select/report.md](select/report.md).
 
-## By the agreed rule (pending)
+## By the agreed rule
 
 ### 22 training days, both modes (J against A; the tuning rule and D1/D22 on the pooled days)
 
@@ -105,4 +121,43 @@ B is a little more conservative without GPS: z max falls from 1.33 to 1.15, and 
 - **The accuracy gain doesn't clearly carry over.** On the clean day B is better (p95 −5 to −8%, outage error −10%). On the GPS-failure day it is slightly worse in outage mode (median +4%, outage error +10%).
 - **Net reading:** B ≈ A on the 2 validation days. Two days can't confirm or refute a 6–7% gain.
 
-- RTS pitch-block z: *pending*
+### RTS smoother check: per-state z on the development days (the main target; ideal ~1)
+
+z is the RMS of (filter − smoothed) error normalised by the filter's own σ. Values above 1 mean overconfident.
+
+| State | A v1 | B | |
+|---|---|---|---|
+| Velocity north / east | 1.86 / 1.91 | **0.89 / 0.89** | fixed |
+| Roll / pitch (θx / θy) | 1.47 / 2.07 | **0.78 / 0.94** | fixed |
+| Accelerometer bias x / y | 2.43 / 2.42 | **1.27 / 1.11** | mostly fixed |
+| Grade north / east | 2.20 / 1.54 | 1.69 / 1.56 | partly |
+| Gyro-z bias | 4.89 | 2.78 | better, still overconfident |
+| Position north / east | 0.96 / 1.08 | 0.89 / 0.72 | slightly conservative |
+| **Position down / velocity down** | 1.31 / 1.21 | **2.53 / 1.70** | **worse** |
+
+GPS mode is shown; outage mode is nearly identical (`summary.md`).
+
+## Learnings
+
+1. **Objective v2 is what makes learning safe.**
+   - The error-only loss rewards trusting the measurements: the pilot's σ went to ×0.4, giving overconfidence and GPS lock-out.
+   - The error-NLL term holds the measurement σ near their physical values (×0.93–0.97) while still letting the real fix through.
+2. **The missing noise was in the horizontal accelerometer, not in the pitch block's own process terms.**
+   - Raising horizontal accelerometer noise ×2.3 in σ fixed velocity, roll, pitch and the accelerometer-bias z.
+   - The likely physical reading: unmodelled specific-force disturbances from vibration, terrain and the Segway's own balancing motion.
+   - The gyro x/y, bias and grade random walks had 10–10⁵× smaller gradients and stayed at A.
+3. **The prior binds.** The data push accelerometer x/y further than ×2.3; WP5's accuracy-only optimum was ×5.6. A wider prior might give more accuracy, at the risk the validation days flag.
+4. **The vertical channel moved the wrong way.** Down-position and down-velocity z got worse. The natural lever is a learnable vertical-constraint σ, not in the beta. The gyro-z bias needs the FOG and bias terms, also not learned.
+5. **Training converged early.** Checkpoints from step 50 to 211 are within 0.015 in J, so 400 steps weren't needed.
+6. **Compute:**
+   - 75 s per step with 9 workers at background priority.
+   - Evaluation dominates the night: about 30 min per selection checkpoint, 81 min for 22 days × 2 modes, at full priority with 10 workers.
+
+## Keep / change for a full Phase 4
+
+| Keep | Change or add |
+|---|---|
+| Objective v2 (error NLL with the filter's own output covariance) | A wider accelerometer prior (σ_a 1.5 → 2.5), checked on the validation days |
+| Chronological day streams with outage chunks | A vertical-constraint σ multiplier; the FOG and gyro-z bias terms |
+| B as configuration overrides (every Phase 3 tool runs it) | 3 seeds; the innovation NLL (α > 0) |
+| Selection on the development days, then the 22-day rule | 2 selection checkpoints instead of 4 (choice insensitive); a batched runner for step time |

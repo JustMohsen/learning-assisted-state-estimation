@@ -1,0 +1,28 @@
+{
+ "overrides": [
+  "/Users/justmohesn/Documents/Personal Projects with AI/Learning Assisted State Estimation/reports/phase4_beta/finalists/beta-b/override.yaml"
+ ],
+ "dates": [
+  "2012-01-08",
+  "2012-02-04",
+  "2012-02-18",
+  "2012-02-19",
+  "2012-04-29",
+  "2012-08-04",
+  "2012-10-28",
+  "2012-11-17"
+ ],
+ "modes": [
+  "gps",
+  "outages"
+ ],
+ "segment_s": 300.0,
+ "tail_s": 60.0,
+ "max_minutes": null,
+ "git": {
+  "commit": "dee77a671da2cdd09aa4bb5ba901b6b709c6caf3",
+  "dirty": true
+ },
+ "minutes": 36.1,
+ "finished": "2026-12-05 05:39:10"
+}

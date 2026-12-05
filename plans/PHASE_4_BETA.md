@@ -1,5 +1,7 @@
 # Phase 4 beta: learned constants with the new objective, in one day
 
+**Result (5 December 2026, 05:40):** B is accepted (beta scope). It passes the rule on 22 days in both modes, stays in the no-GPS band, passes every check on the validation days (accuracy ≈ A), and the pitch block is honest by the RTS check. Report: [reports/phase4_beta/README.md](../reports/phase4_beta/README.md).
+
 *Planned 4 December 2026 at the user's request: a one-day version of Phase 4, done in the pilot's spirit. The full plan ([PHASE_4_TRAINING.md](./PHASE_4_TRAINING.md), estimated at 2–5 weeks) stays the reference; what the beta cuts is listed in section 6 as open items. Decisions D8 (objective v2), D9 (this laptop, CPU only) and D10 (no threshold learning) apply.*
 
 ## 1. Question
