@@ -234,6 +234,9 @@ class FilterConfig(Config):
     # accumulates tens of metres of false corrections in 10 min without GPS (WP1.3).
     position_consider: bool = False
     output_every: int = 1  # emit an estimate every n-th propagation step
+    # Phase 5: a saved method-C model (lase.learning.cnet) whose per-step outputs multiply the
+    # configured noise; None runs the filter without a network (Phases 3-4).
+    learned_model: str | None = None
 
     def for_date(self, date: dt.date) -> FilterConfig:
         """This configuration with the wheel speed scale resolved for ``date``.

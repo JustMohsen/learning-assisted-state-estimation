@@ -80,7 +80,16 @@ def run_session(
         s = withhold_gps(streams, spans)
     elif mode == "nogps":
         run_cfg = cfg.model_copy(update={"gnss": cfg.gnss.model_copy(update={"enabled": False})})
-    res = run_filter(s, ic, run_cfg, filt_params, t_end_us=t_end)
+    learned_fn, learned_s = None, 0.0
+    if cfg.learned_model is not None:  # method C (Phase 5): features from what the filter sees
+        import time
+
+        from lase.learning.cnet import learned_fn_for
+
+        t_l = time.perf_counter()
+        learned_fn = learned_fn_for(cfg, s, mode == "nogps", ic.t_us, t_end)
+        learned_s = time.perf_counter() - t_l
+    res = run_filter(s, ic, run_cfg, filt_params, t_end_us=t_end, learned_fn=learned_fn)
     natural = [
         (a, b)
         for a, b in natural_outage_spans(streams, op.natural_min_gap_s)
@@ -118,6 +127,7 @@ def run_session(
     row["final_wheel_scale_sigma"] = float(np.sqrt(res.final_P[0, 16, 16]))
     row["minutes"] = (t_end - ic.t_us) / 60e6
     row["wall_s"] = res.wall_time_s
+    row["learned_s"] = learned_s  # network features and outputs (method C), outside wall_s
     row["us_per_step"] = 1e6 * res.wall_time_s / max(res.n_imu_steps, 1)
     if with_scorecard:
         sc_row, nodes = _scorecard(res, ref, streams, cal, t_window, P, run_cfg, spans)

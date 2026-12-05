@@ -215,6 +215,26 @@ class BetaParams(Config):
     select_fracs: tuple[float, ...] = (0.25, 0.5, 0.75, 1.0)
 
 
+class CBetaParams(Config):
+    """Phase 5 beta (plans/PHASE_5_BETA.md): method C, a GRU on top of the frozen B, trained
+    on B's streams with B's objective (``beta`` settings: chunks, outage chunks, NLL)."""
+
+    base_override: str = "reports/phase4_beta/finalists/beta-b/override.yaml"
+    hidden: int = 32
+    mult_bound: float = 4.0
+    grid_hz: float = 10.0
+    gru_warmup_s: float = 30.0
+    output_sigma: float = 0.7
+    output_penalty_weight: float = 1.0
+    seed: int = 0
+    steps: int = 300
+    max_train_hours: float = 3.5
+    lr: float = 3.0e-3
+    warmup_steps: int = 5
+    lr_final: float = 1.0e-4
+    checkpoint_every: int = 25
+
+
 class TrainingParams(Config):
     """Method B training (Phase 4, plans/PHASE_4_TRAINING.md)."""
 
@@ -232,6 +252,7 @@ class TrainingParams(Config):
     pilot: PilotParams = PilotParams()
     pilot_c: PilotCParams = PilotCParams()
     beta: BetaParams = BetaParams()
+    c_beta: CBetaParams = CBetaParams()
 
 
 class Parameters(Config):
