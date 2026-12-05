@@ -1,0 +1,104 @@
+{
+ "plan": "plans/PHASE_4_BETA.md section 4b; plans/FINAL_SPRINT.md (Phase 7)",
+ "decision": "user, 5 December 2026 02:15: A, B and C on the test days together, once, after all are frozen",
+ "test_days": [
+  "2012-11-04",
+  "2012-11-16",
+  "2013-04-05"
+ ],
+ "modes": [
+  "gps",
+  "outages"
+ ],
+ "dr_starts_min": [
+  5.0,
+  15.0,
+  25.0,
+  35.0
+ ],
+ "overrides": {
+  "reference": {
+   "filter": {
+    "prior": {
+     "pos_m": 0.1,
+     "vel_mps": 0.15
+    }
+   }
+  },
+  "beta-b": {
+   "filter": {
+    "gnss": {
+     "error_gm_sigma_m": 2.3808085976239557,
+     "error_gm_slow_sigma_m": 1.297774098312666,
+     "error_white_sigma_m": 0.2800951291322301
+    },
+    "noise": {
+     "process_var_mult": [
+      5.100175273222285,
+      5.514841330160028,
+      1.0568308366282395,
+      1.004397402110212,
+      1.012589376703017,
+      1.0,
+      1.0,
+      1.0001064068628644,
+      1.0,
+      1.0,
+      1.0069690732033965
+     ]
+    },
+    "nonholonomic": {
+     "sigma_lateral_mps": 0.19465141612472667
+    },
+    "prior": {
+     "pos_m": 0.1,
+     "vel_mps": 0.15
+    },
+    "wheel": {
+     "sigma_mps": 0.14618718045297585
+    }
+   }
+  },
+  "c-beta": {
+   "filter": {
+    "gnss": {
+     "error_gm_sigma_m": 2.3808085976239557,
+     "error_gm_slow_sigma_m": 1.297774098312666,
+     "error_white_sigma_m": 0.2800951291322301
+    },
+    "learned_model": "reports/phase5_beta/model.pt",
+    "noise": {
+     "process_var_mult": [
+      5.100175273222285,
+      5.514841330160028,
+      1.0568308366282395,
+      1.004397402110212,
+      1.012589376703017,
+      1.0,
+      1.0,
+      1.0001064068628644,
+      1.0,
+      1.0,
+      1.0069690732033965
+     ]
+    },
+    "nonholonomic": {
+     "sigma_lateral_mps": 0.19465141612472667
+    },
+    "prior": {
+     "pos_m": 0.1,
+     "vel_mps": 0.15
+    },
+    "wheel": {
+     "sigma_mps": 0.14618718045297585
+    }
+   }
+  }
+ },
+ "c_model_sha256": "b36471461633fdf85ba07ac3361c3ac034fec76db40f5f7c941c217517399568",
+ "git": {
+  "commit": "7222db0e59ad95a4342014e18f0d0949d5f8ebf2",
+  "dirty": true
+ },
+ "frozen": "2026-12-05 11:00:43"
+}
