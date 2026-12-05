@@ -51,4 +51,27 @@ Each entry is the log variance multiplier u relative to B: the mean over chunks 
 - **Outage awareness:** C sets GPS u around −0.12 when fixes are present and about 0 in outage chunks, where GPS has no effect. That shows it recognises outages from the GPS-recency features.
 - **Training quality:** the 5-dof output d² stays at 8–10, like B's, so C doesn't change overall honesty during training.
 
-*Evaluation pending (22 days, band, validation; then Phase 7).*
+## By the agreed rule
+
+### 22 training days, both modes
+
+| Mode | Method | Median m | p95 m | RMSE m | NEES | Coverage | Longest excursion | Checks |
+|---|---|---|---|---|---|---|---|---|
+| GPS | A v1 | 2.78 | 6.22 | 3.53 | 1.92 | 0.945 | 0 s | all pass |
+| | B | 2.60 | 5.85 | 3.33 | 1.73 | 0.960 | 0 s | all pass |
+| | **C** | **2.47** | **5.73** | **3.25** | 1.71 | 0.963 | 3.6 s | all pass |
+| Outages | A v1 | 2.81 | 6.24 | 3.58 | 1.91 | 0.945 | 0 s | all pass |
+| | B | 2.63 | 5.94 | 3.38 | 1.74 | 0.959 | 0 s | all pass |
+| | **C** | **2.53** | **5.83** | **3.30** | 1.72 | 0.961 | 10.8 s | all pass |
+
+| Comparison | GPS: J, days better, rule | Outages: J (track / outage), days better, rule |
+|---|---|---|
+| C vs A | **0.900**, 19/22, pass | **0.910** (0.908 / 0.911), 20/22, pass |
+| C vs B (value of context) | **0.964**, 18/22, pass | **0.971** (0.968 / 0.974), 18/22, pass |
+
+- **Context adds a further 3–4% in J over B.** Median −4.9% (GPS) and −3.7% (outages), on 18 of 22 days in each mode, and C passes the tuning rule against B.
+- **Honesty is unchanged:** NEES and coverage are as B's.
+- **A first short excursion appears** (3.6 s and 10.8 s, far inside the D22 limit).
+- **Caveat:** 9 of the 22 days are C's (and B's) training days, and the network has ~5k parameters. The validation days, and Phase 7's test days, check whether the context gain generalises.
+
+*No-GPS band and validation days: pending.*

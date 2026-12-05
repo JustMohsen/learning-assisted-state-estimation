@@ -64,3 +64,4 @@
 - 05:50: Phase 4 beta report completed; README and plan statuses updated.
 - 05:55: C training at ~70 s per step. Swap traced to the training autograd graph (1.8–3.2 GB per 40 s chunk × 9 workers on 16 GB; B had the same). Freed ~3 GB by stopping 9 orphaned workers from 15 November. Training continues unchanged (same protocol as B).
 - 09:11: C training done (190 steps). Mean shift over B: accelerometer σ ×1.09–1.14, measurement σ −2–4%. Context std of u is ~0.1–0.2. Evaluation started (22 days × 2 modes, ~85 min).
+- 10:33: C on 22 days passes the rule against A (J 0.900 GPS / 0.910 outages) and against B (0.964 / 0.971, 18/22 days each), with all checks passing. The no-GPS band and validation days follow.
