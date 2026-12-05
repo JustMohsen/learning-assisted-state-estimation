@@ -73,7 +73,16 @@ Full tables: [select/report.md](select/report.md).
 
 ## By the agreed rule (pending)
 
-- 22 training days, both modes: *pending*
+### 22 training days, both modes (J against A; the tuning rule and D1/D22 on the pooled days)
+
+| Mode | J | Days better | Rule | Median (A → B) | p95 (A → B) | NEES (A → B) | Coverage (A → B) | Excursions | Lock-out (max good fixes) | Checks |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GPS | **0.934** | 20/22 | **pass** | 2.78 → 2.59 m (−6.7%) | 6.22 → 5.85 m (−6.0%) | 1.92 → 1.73 | 0.945 → 0.960 | 0 → 0 s | 14 → 15 | all pass |
+| Outages | **0.937** (track 0.938, outage 0.935) | 19/22 | **pass** | 2.81 → 2.63 m (−6.5%) | 6.24 → 5.94 m (−4.8%) | 1.91 → 1.74 | 0.945 → 0.959 | 0 → 0 s | 14 → 15 | all pass |
+
+- **Worst days:** in GPS mode, 2012-10-28 (J 1.04) and 2012-01-15 (1.035); in outage mode, 2012-01-08 (1.04) and 2012-10-28 (1.015). The rest are better.
+- **The re-based pilot (error-only loss) failed** the same table: NEES 4.77, coverage 0.74, excursions up to 803 s.
+
 - No-GPS band: *pending*
 - Validation days: *pending*
 - RTS pitch-block z: *pending*
