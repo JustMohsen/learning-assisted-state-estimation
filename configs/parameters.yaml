@@ -271,3 +271,28 @@ training:                            # method B: learned noise and constants (Ph
     warmup_steps: 5                  # linear warm-up steps [design]
     lr_final: 1.0e-4                 # learning rate at the end of the cosine decay [design]
     checkpoint_every: 25             # steps between saved models [design]
+  c_v2:                              # Phase 5 v2 (plans/PHASE_5_V2.md): C retrained with validation, five variants, on Modal; streams and objective as the beta; scripts/phase5_v2.py, cloud/modal_app.py
+    base_override: reports/phase4_beta/finalists/beta-b/override.yaml  # the frozen B; every variant's outputs multiply its noise [design]
+    val_days: [2012-01-15, 2012-03-31, 2012-05-26, 2012-08-20]  # early stopping and checkpoint choice; untouched by A's tuning and B's fitting [user decision, 5 Dec]
+    devtest_days: [2012-01-22, 2012-02-12, 2012-03-17, 2012-06-15]  # development-test days: compare models within the phase; test days stay closed [user decision, 5 Dec]
+    variants:                        # kind gru | const; hidden x layers; output_sigma of the output penalty [user decision, 5 Dec]
+      - {name: c0, kind: const}      # 5 constant multipliers: the fixed-settings control on the same days
+      - {name: c1s, hidden: 8}       # small GRU (overfitting test)
+      - {name: c1, hidden: 32}       # the beta's size
+      - {name: c2, hidden: 32, layers: 2}  # two GRU layers
+      - {name: c1t, hidden: 32, output_sigma: 0.35}  # 4x stronger output penalty
+    mult_bound: 4.0                  # multipliers bounded to [1/bound, bound] [design]
+    grid_hz: 10.0                    # Hz feature/output grid [design]
+    gru_warmup_s: 30.0               # s of features run before each chunk/block (training and evaluation alike) [design]
+    output_penalty_weight: 1.0       # weight of sum_k mean_t (u_k / (2 sigma))^2 [design]
+    seed: 0                          # initialisation seed (no seed repeats; user decision) [design]
+    lr: 3.0e-3                       # peak learning rate (AdamW) [design]
+    warmup_steps: 5                  # linear warm-up steps [design]
+    lr_final: 1.0e-4                 # learning rate at the end of the cosine decay, reached at train_hours [design]
+    weight_decay: 0.01               # AdamW decoupled weight decay (small; pulls the head toward zero = B) [user decision, 5 Dec]
+    train_hours: 3.0                 # wall-time budget per variant; the cosine runs on elapsed time so it always finishes [design]
+    max_steps: 1000                  # hard step cap [design]
+    checkpoint_every: 25             # steps between saved models [design]
+    select_every: 50                 # checkpoints scored by J on the validation days (plus the final one) [design]
+    replay_val_chunks: 60            # fixed chunks per validation day for the validation-loss curve [design]
+    replay_train_chunks: 30          # fixed chunks per training day for the training-loss curve [design]

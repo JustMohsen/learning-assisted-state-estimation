@@ -45,13 +45,48 @@ def net_from_state(p: Parameters, state: dict[str, np.ndarray]) -> CNet:
 def stream_chunk_c(
     args: tuple[dt.date, Snapshot | None, int, dict[str, np.ndarray], Parameters],
 ) -> dict[str, Any]:
-    """Worker: one chunk of a day stream with C. Returns loss, parameter gradients, output
-    statistics and the snapshot to continue from."""
+    """Worker: one chunk of a day stream with the beta's C (``training.c_beta``). Returns
+    loss, parameter gradients, output statistics and the snapshot to continue from."""
     date, snap, k, state, p = args
+    c = p.training.c_beta
+    return _chunk(
+        date, snap, k, net_from_state(p, state), c.output_sigma, c.output_penalty_weight, p
+    )
+
+
+def stream_chunk_spec(
+    args: tuple[
+        dt.date,
+        Snapshot | None,
+        int,
+        dict[str, np.ndarray],
+        dict[str, Any],
+        float,
+        float,
+        Parameters,
+    ],
+) -> dict[str, Any]:
+    """Worker: as :func:`stream_chunk_c` for any network spec and output-penalty width
+    (Phase 5 v2 variants: ``(date, snap, k, state, spec, output_sigma, penalty_weight, p)``)."""
+    date, snap, k, state, spec, sigma, weight, p = args
+    net = CNet(CSpec(**spec))
+    net.load_state_dict({name: torch.as_tensor(v) for name, v in state.items()})
+    return _chunk(date, snap, k, net, sigma, weight, p)
+
+
+def _chunk(
+    date: dt.date,
+    snap: Snapshot | None,
+    k: int,
+    net: CNet,
+    sigma: float,
+    weight: float,
+    p: Parameters,
+) -> dict[str, Any]:
     t_start = time.time()
     torch.set_num_threads(1)
     sess = load_session(date, p)  # p carries B's overrides: the session configuration is B
-    b, c = p.training.beta, p.training.c_beta
+    b = p.training.beta
     chunk_us, lead_us = round(b.chunk_s * 1e6), round(b.lead_in_s * 1e6)
     restart = snap is None or snap.t_us + chunk_us > int(sess.streams.imu.t_us[-1]) - 1_000_000
     if restart:
@@ -61,7 +96,6 @@ def stream_chunk_c(
     t_loss, t_end = t0 + lead_us, t0 + chunk_us
     outage = k % b.outage_every == b.outage_every - 1
     streams = withhold_gps(sess.streams, [(t0, t_end)]) if outage else sess.streams
-    net = net_from_state(p, state)
     u, tg = chunk_outputs(net, streams, t0, t_end)
     res = run_segment(
         streams,
@@ -75,8 +109,10 @@ def stream_chunk_c(
         with_cov=True,
     )
     loss, n, parts = chunk_loss(sess, res, p)
-    pen = c.output_penalty_weight * ((u / (2.0 * c.output_sigma)) ** 2).sum(1).mean()
-    grads = {name: np.zeros(tuple(v.shape), dtype=np.float32) for name, v in state.items()}
+    pen = weight * ((u / (2.0 * sigma)) ** 2).sum(1).mean()
+    grads = {
+        name: np.zeros(tuple(v.shape), dtype=np.float32) for name, v in net.state_dict().items()
+    }
     if n:
         (loss + pen).backward()  # type: ignore[no-untyped-call]
         for name, prm in net.named_parameters():
@@ -104,4 +140,4 @@ def stream_chunk_c(
     }
 
 
-__all__ = ["net_from_state", "spec_from", "stream_chunk_c"]
+__all__ = ["net_from_state", "spec_from", "stream_chunk_c", "stream_chunk_spec"]

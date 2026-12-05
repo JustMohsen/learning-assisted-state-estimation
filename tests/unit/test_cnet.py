@@ -1,4 +1,5 @@
-"""Phase 5 beta (method C): neutral start, training/evaluation agreement, gradient, saved model."""
+"""Method C (Phase 5 beta and v2): neutral start, training/evaluation agreement, gradient, saved
+model; v2 kinds (two GRU layers, constant)."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -16,6 +17,7 @@ from lase.learning.cnet import (
     chunk_outputs,
     heads_fn,
     learned_fn_for,
+    load_model,
     make_net,
     save_model,
     session_learned_fn,
@@ -31,6 +33,8 @@ from tests.unit.test_sim_sensors import T0
 D = torch.float64
 FIELDS = ("p_w", "v_w", "q_wb", "b_acc", "b_gyr", "b_fog", "grade")
 SPEC = CSpec(hidden=8, bound=4.0, grid_hz=10.0, warmup_s=5.0, block_s=10.0)
+SPEC2 = replace(SPEC, layers=2)
+SPEC0 = replace(SPEC, kind="const")
 
 
 @pytest.fixture(scope="module")
@@ -43,11 +47,14 @@ def sim():  # type: ignore[no-untyped-def]
     return streams, ref, cfg, params, Snapshot(ic.t_us, st, P, LoopBook(ic.t_us))
 
 
-def _trained_net(seed: int = 1):  # type: ignore[no-untyped-def]
-    net = make_net(SPEC, seed)
+def _trained_net(seed: int = 1, spec: CSpec = SPEC):  # type: ignore[no-untyped-def]
+    net = make_net(spec, seed)
     with torch.no_grad():
-        nn.init.normal_(net.head.weight, std=0.5)
-        nn.init.normal_(net.head.bias, std=0.3)
+        if spec.kind == "const":
+            nn.init.normal_(net.bias, std=0.3)
+        else:
+            nn.init.normal_(net.head.weight, std=0.5)
+            nn.init.normal_(net.head.bias, std=0.3)
     return net
 
 
@@ -55,10 +62,11 @@ def _neutral(t: int, k: object) -> HeadOutputs:
     return HeadOutputs.neutral(1)
 
 
-def test_untrained_c_runs_like_the_configured_filter(sim) -> None:  # type: ignore[no-untyped-def]
+@pytest.mark.parametrize("spec", [SPEC, SPEC2, SPEC0], ids=["gru", "gru2", "const"])
+def test_untrained_c_runs_like_the_configured_filter(sim, spec: CSpec) -> None:  # type: ignore[no-untyped-def]
     streams, _ref, cfg, params, start = sim
     t_end = T0 + 50_000_000
-    fn = session_learned_fn(make_net(SPEC), streams, start.t_us, t_end)
+    fn = session_learned_fn(make_net(spec), streams, start.t_us, t_end)
     c = run_segment(streams, cfg, params, start, t_end, fn)
     base = run_segment(streams, cfg, params, start, t_end, _neutral)
     for k in FIELDS:
@@ -66,9 +74,10 @@ def test_untrained_c_runs_like_the_configured_filter(sim) -> None:  # type: igno
     torch.testing.assert_close(c.P, base.P, rtol=1e-9, atol=1e-15)
 
 
-def test_evaluation_blocks_match_training_chunks(sim) -> None:  # type: ignore[no-untyped-def]
+@pytest.mark.parametrize("spec", [SPEC, SPEC2], ids=["gru", "gru2"])
+def test_evaluation_blocks_match_training_chunks(sim, spec: CSpec) -> None:  # type: ignore[no-untyped-def]
     streams, _ref, _cfg, _params, start = sim
-    net = _trained_net()
+    net = _trained_net(1, spec)
     blk_us = round(SPEC.block_s * 1e6)
     u_ev, tg_ev = session_outputs(net, streams, start.t_us, start.t_us + 3 * blk_us)
     for b in range(3):
@@ -139,3 +148,20 @@ def test_saved_model_runs_through_the_configuration(sim, tmp_path: Path) -> None
         a, b = fn_cfg(t, None), fn_net(t, None)  # type: ignore[arg-type]
         torch.testing.assert_close(a.gnss_var_mult, b.gnss_var_mult)
         torch.testing.assert_close(a.process_var_mult, b.process_var_mult)
+
+
+def test_v2_kinds_save_load_and_old_models_still_load(tmp_path: Path) -> None:
+    x = torch.randn(7, 16, dtype=torch.float32)  # explicit: other tests change the default dtype
+    for spec in (SPEC0, SPEC2):
+        net = _trained_net(4, spec)
+        f = tmp_path / f"{spec.kind}{spec.layers}.pt"
+        save_model(f, net)
+        back = load_model(f)
+        assert back.spec == spec
+        torch.testing.assert_close(back(x), net(x))
+    u = _trained_net(5, SPEC0)(x)
+    assert torch.equal(u, u[:1].expand_as(u))  # constant over time
+    beta = Path(__file__).resolve().parents[2] / "reports" / "phase5_beta" / "model.pt"
+    if beta.exists():  # the Phase 5 beta model (saved before layers/kind existed)
+        old = load_model(beta)
+        assert (old.spec.kind, old.spec.layers, old.spec.hidden) == ("gru", 1, 32)

@@ -235,6 +235,60 @@ class CBetaParams(Config):
     checkpoint_every: int = 25
 
 
+class CV2Variant(Config):
+    """One Phase 5 v2 model: a GRU of ``layers`` x ``hidden`` or a constant (``kind``)."""
+
+    name: str
+    kind: Literal["gru", "const"] = "gru"
+    hidden: int = 32
+    layers: int = 1
+    output_sigma: float = 0.7
+
+
+def _v2_days(*days: str) -> tuple[dt.date, ...]:
+    return tuple(dt.date.fromisoformat(d) for d in days)
+
+
+class CV2Params(Config):
+    """Phase 5 v2 (plans/PHASE_5_V2.md): C retrained with validation, five variants. Streams
+    and objective as the beta (``beta`` settings); training days = the training split minus
+    ``val_days`` and ``devtest_days``."""
+
+    base_override: str = "reports/phase4_beta/finalists/beta-b/override.yaml"
+    val_days: tuple[dt.date, ...] = _v2_days("2012-01-15", "2012-03-31", "2012-05-26", "2012-08-20")
+    devtest_days: tuple[dt.date, ...] = _v2_days(
+        "2012-01-22", "2012-02-12", "2012-03-17", "2012-06-15"
+    )
+    variants: tuple[CV2Variant, ...] = (
+        CV2Variant(name="c0", kind="const"),
+        CV2Variant(name="c1s", hidden=8),
+        CV2Variant(name="c1"),
+        CV2Variant(name="c2", layers=2),
+        CV2Variant(name="c1t", output_sigma=0.35),
+    )
+    mult_bound: float = 4.0
+    grid_hz: float = 10.0
+    gru_warmup_s: float = 30.0
+    output_penalty_weight: float = 1.0
+    seed: int = 0
+    lr: float = 3.0e-3
+    warmup_steps: int = 5
+    lr_final: float = 1.0e-4
+    weight_decay: float = 0.01
+    train_hours: float = 3.0
+    max_steps: int = 1000
+    checkpoint_every: int = 25
+    select_every: int = 50
+    replay_val_chunks: int = 60
+    replay_train_chunks: int = 30
+
+    def names(self) -> list[str]:
+        return [v.name for v in self.variants]
+
+    def variant(self, name: str) -> CV2Variant:
+        return next(v for v in self.variants if v.name == name)
+
+
 class TrainingParams(Config):
     """Method B training (Phase 4, plans/PHASE_4_TRAINING.md)."""
 
@@ -253,6 +307,7 @@ class TrainingParams(Config):
     pilot_c: PilotCParams = PilotCParams()
     beta: BetaParams = BetaParams()
     c_beta: CBetaParams = CBetaParams()
+    c_v2: CV2Params = CV2Params()
 
 
 class Parameters(Config):

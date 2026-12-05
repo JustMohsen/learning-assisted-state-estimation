@@ -50,23 +50,37 @@ class CSpec:
     grid_hz: float = 10.0
     warmup_s: float = 30.0
     block_s: float = 40.0
+    layers: int = 1  # GRU layers (Phase 5 v2)
+    kind: str = "gru"  # "gru" | "const" (5 learned constants, no inputs: the v2 control)
 
 
 class CNet(nn.Module):
-    """GRU over the feature grid and a linear head -> log variance multipliers (T, len(TERMS))."""
+    """GRU over the feature grid and a linear head -> log variance multipliers (T, len(TERMS)).
+
+    ``kind="const"``: the same output form from 5 learned constants (no inputs), so a constant
+    model is trained and evaluated through exactly the same code as the GRU."""
 
     def __init__(self, spec: CSpec) -> None:
         super().__init__()
         self.spec = spec
         f32 = torch.float32  # explicit: independent of torch's default dtype
-        self.gru = nn.GRU(N_FEATURES, spec.hidden, batch_first=True, dtype=f32)
+        self.log_bound = math.log(spec.bound)
+        if spec.kind == "const":
+            self.bias = nn.Parameter(torch.zeros(len(TERMS), dtype=f32))
+            return
+        if spec.kind != "gru":
+            raise ValueError(f"unknown C kind {spec.kind!r}")
+        self.gru = nn.GRU(
+            N_FEATURES, spec.hidden, num_layers=spec.layers, batch_first=True, dtype=f32
+        )
         self.head = nn.Linear(spec.hidden, len(TERMS), dtype=f32)
         nn.init.zeros_(self.head.weight)
         nn.init.zeros_(self.head.bias)
-        self.log_bound = math.log(spec.bound)
 
     def forward(self, x: Tensor) -> Tensor:
         """x (T, N_FEATURES) float32 -> u (T, len(TERMS)) float64."""
+        if self.spec.kind == "const":
+            return (torch.tanh(self.bias) * self.log_bound).expand(x.shape[0], -1).to(D)
         y, _ = self.gru(x[None])
         return (torch.tanh(self.head(y[0])) * self.log_bound).to(D)
 

@@ -1,0 +1,85 @@
+# Phase 5 v2: retraining method C with validation, five variants, in the cloud
+
+*Started 5 December 2026, 15:40. The user approved the design and is away for a few hours; I use judgement on details and commit and push after each work item. The Phase 5 beta ([PHASE_5_BETA.md](./PHASE_5_BETA.md), [report](../reports/phase5_beta/README.md)) is the starting point.*
+
+## 1. Why
+
+The beta's C beat A and B on its training days but not on held-out days. It had:
+- no validation set and no checkpoint selection;
+- a learning-rate schedule that never finished;
+- no control separating context from a global shift.
+
+v2 answers whether context-dependent noise helps on held-out days, under a fair recipe.
+
+## 2. Rules (user decisions, 5 December)
+
+- **Test days:** the test days (2012-11-04, 2012-11-16, 2013-04-05) are **not run** until the user approves a final model.
+- **Official validation days:** the 2013 validation days stay closed too; they go with the final model.
+- **Split of the 22 training days:**
+
+  | Set | Days | Use |
+  |---|---|---|
+  | Training (14) | 2012-01-08, 02-02, 02-04, 02-05, 02-18, 02-19, 03-25, 04-29, 05-11, 08-04, 09-28, 10-28, 11-17, 12-01 | Fitting |
+  | Validation (4) | 2012-01-15, 03-31, 05-26, 08-20 | Early stopping, checkpoint choice |
+  | Development test (4) | 2012-01-22, 02-12, 03-17, 06-15 | Comparing models in this phase |
+
+  Validation and development test are the 8 days neither A's tuning nor B's fitting touched. B and the beta C were fitted only on training days, so A, B and the beta C are fair comparators on the development-test days from their stored runs.
+
+## 3. Variants (one shared recipe)
+
+| Name | Network | Parameters | Question |
+|---|---|---|---|
+| `c0` | Constant: 5 learned multipliers | 5 | What do fixed settings reach on the same 14 days? (the fair baseline for C) |
+| `c1s` | GRU 1×8 | 669 | Does a small network transfer better? (overfitting) |
+| `c1` | GRU 1×32 | 4,965 | The beta's network under the new recipe |
+| `c2` | GRU 2×32 | 11,301 | Does more capacity help? |
+| `c1t` | GRU 1×32, output penalty σ 0.35 (4× stronger) | 4,965 | Does stronger pull toward B transfer better? |
+
+**Shared recipe:** as the beta (B as base, 40 s chunks with 10 s lead-in, every 2nd chunk an outage chunk, objective v2, output penalty, 16 features, bound [¼, 4]), plus:
+- all 14 training days in every step (batch 14, one stream per day);
+- AdamW with weight decay 0.01;
+- a cosine schedule on elapsed time, so it always finishes within the time budget;
+- checkpoints every 25 steps;
+- selection on the validation days.
+
+## 4. Selection and evaluation
+
+1. **Loss curves:** each checkpoint replayed on fixed chunks (no gradient):
+   - first 60 chunks of each validation day: the validation loss;
+   - first 30 chunks of each training day: the training loss on fixed chunks.
+2. **Checkpoint choice:** J against A on the 4 validation days, both modes, for checkpoints every 50 steps plus the final one. The lowest mean J over the two modes wins, provided every D1/D22 check passes.
+3. **Development-test days:** the chosen checkpoint of each variant, both modes, plus the no-GPS band. Compared with A, B and the beta C (stored runs) by the agreed rule: J, days better, checks.
+4. **Report:** `reports/phase5_v2/`.
+5. **Final model:** a recommendation only. The user decides, then the official validation days and the test days run once.
+
+## 5. Cloud (Modal)
+
+- **Hardware:** CPU containers; a GPU doesn't help this filter (see the discussion of 5 December).
+- **Code:** `cloud/modal_app.py`, deployed as app `lase-p5v2`.
+- **Volumes:**
+  - `lase-nclt`: data, the 22 training-phase days only, from the NCLT S3 bucket with our checksums;
+  - `lase-runs`: models, logs and evaluation outputs, mirrored to `runs/phase5_v2/`.
+- **Training:** 16 cores and 48 GiB per variant, all five in parallel.
+- **Evaluation:** 1-core containers fanned out per session.
+- **Probe (15:20):** 16-core containers allowed; a cloud core is 1.6× slower than the laptop's; NCLT downloads at 13.9 MB/s.
+- **Budget:** user's limit $40; estimate ~$20–25.
+
+## 6. Checklist
+
+- [x] Plan (this file)
+- [x] Code: parameters (`training.c_v2`), CNet layers and constant kind, shared chunk worker, `scripts/phase5_v2.py` (train, replay, select, report), tests
+- [x] Local smoke run (2 days × 2 steps per kind; one short replay and one short scored session)
+- [x] Commit and push
+- [ ] Modal app: image, volumes, data fetch, cloud smoke run
+- [ ] Commit and push
+- [ ] Launch the five trainings
+- [ ] Replay losses and validation-day scoring of checkpoints (cloud)
+- [ ] Pull results; select checkpoints; loss curves
+- [ ] Development-test scoring and no-GPS band (cloud)
+- [ ] Report, README pointer, commit and push
+- [ ] Delete the hourly cron job
+
+## 7. Log
+
+- 15:30: plan written; hourly resume job da6aa5d1 set.
+- 15:55: code done. Parameters `training.c_v2` (variants as a named tuple, so `Parameters` stays hashable for the session cache); `CSpec.layers` and `kind="const"`; the chunk worker shared by the beta and v2 (`stream_chunk_spec`); `scripts/phase5_v2.py`. Local smoke run passed (c0 and c2 trained 2 days × 2 steps, one replay, one 3-minute scored session; 65 s). 184 unit tests pass, among them untrained C = B for the GRU, 2-layer GRU and constant kinds, and the beta model still loading.
