@@ -83,6 +83,26 @@ Full tables: [select/report.md](select/report.md).
 - **Worst days:** in GPS mode, 2012-10-28 (J 1.04) and 2012-01-15 (1.035); in outage mode, 2012-01-08 (1.04) and 2012-10-28 (1.015). The rest are better.
 - **The re-based pilot (error-only loss) failed** the same table: NEES 4.77, coverage 0.74, excursions up to 803 s.
 
-- No-GPS band: *pending*
-- Validation days: *pending*
+### No-GPS dead-reckoning band (D1: normalised RMS 0.7–1.5 at every horizon; 22 days × 4 starts)
+
+| | Score (mean abs ln z) | In band | z min | z max |
+|---|---|---|---|---|
+| A v1 | 0.114 | yes | 0.83 | 1.33 |
+| B | 0.128 | **yes** | 0.72 | 1.15 |
+
+B is a little more conservative without GPS: z max falls from 1.33 to 1.15, and the lowest z is 0.72, cross-track at the 10 s horizon. Both are inside the band.
+
+### Validation days (never used for fitting or selection; A = WP7's baseline runs)
+
+| Day | Mode | Median A → B | p95 A → B | NEES A → B | 120 s outage error A → B | Checks (A, B) |
+|---|---|---|---|---|---|---|
+| 2013-01-10 (clean) | GPS | 1.94 → 1.96 m | 5.05 → **4.82** m | 1.18 → 1.06 | – | all pass, all pass |
+| 2013-01-10 | Outages | 1.48 → **1.43** m | 3.65 → **3.37** m | 0.93 → 0.77 | 2.47 → **2.23** m | all pass, all pass |
+| 2013-02-23 (GPS failure) | GPS | 2.99 → 3.03 m | 5.57 → 5.53 m | 1.58 → 1.81 | – | all pass, all pass |
+| 2013-02-23 | Outages | **2.75** → 2.86 m | 5.45 → 5.47 m | 1.37 → 1.57 | **3.59** → 3.95 m | all pass, all pass |
+
+- **Robustness holds:** B passes every consistency and GPS-robustness check on both days.
+- **The accuracy gain doesn't clearly carry over.** On the clean day B is better (p95 −5 to −8%, outage error −10%). On the GPS-failure day it is slightly worse in outage mode (median +4%, outage error +10%).
+- **Net reading:** B ≈ A on the 2 validation days. Two days can't confirm or refute a 6–7% gain.
+
 - RTS pitch-block z: *pending*
