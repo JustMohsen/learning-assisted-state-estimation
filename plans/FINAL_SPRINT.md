@@ -58,3 +58,4 @@
   Log: runs/final_sprint.log.
 - **User (02:55):** commit and push after each work item; don't leave changes uncommitted for long.
 - 03:14: Phase 4 selection done. All 4 checkpoints pass every check on the 8 development days. Chosen: **step 100**, J 0.946 (GPS mode 0.946, 7/8 days, median −5.1%; outage mode 0.947, 6/8 days). B's 22-day evaluation started.
+- 04:35: B on all 22 training days passes the rule in both modes: J 0.934 in GPS mode (20/22 days, median −6.7%, NEES 1.92 → 1.73) and 0.937 in outage mode (19/22), with all D1/D22 checks passing. Committed (1845d3d). The no-GPS band and validation days follow.
