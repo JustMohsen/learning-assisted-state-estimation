@@ -20,6 +20,7 @@ filter:
     gyr_bias_rw: 1.0e-5              # rad/s/sqrt(s) gyro bias random walk [design]
     fog_bias_rw: 1.0e-6              # rad/s/sqrt(s) FOG bias random walk: within-session (temperature) change ~5-20 deg/h per 30-60 min (R5); 2e-6 worse [tuned, R7a]
     wheel_scale_rw: 0.0              # 1/sqrt(s) wheel-scale random walk; 0 = no drift within a session [design; R6]
+    process_var_mult: null           # learned variance multipliers, one per lase.filter.learned.PROCESS_NOISE_TERMS (acc x/y/z, gyro x/y/z, FOG ARW, acc/gyro/FOG bias RW, grade RW); null = baseline A, propagation unchanged (Phase 4) [design]
 
   prior:                             # initial 1-sigma uncertainties (common initial-pose prior)
     pos_m: 0.1                       # m initial position; was 0.5 (under-confident at 10-120 s, D12) [tuned on the no-GPS consistency band, WP5 batch 1]
@@ -235,3 +236,22 @@ training:                            # method B: learned noise and constants (Ph
     warmup_steps: 3                  # linear warm-up steps [design]
     chunks_per_step: 9               # one chunk per pilot session per step [design]
     seed: 0                          # network initialisation seed [design]
+
+  beta:                              # Phase 4 beta (plans/PHASE_4_BETA.md): objective v2 on chronological day streams; scripts/phase4_beta.py
+    n_sessions: 9                    # training days (the pilot's 9, spread over the training dates), one worker and one stream each [design]
+    workers: 9                       # parallel processes (16 GB laptop: at most ~9, D9) [design]
+    chunk_s: 40.0                    # s per chunk (80 s needed ~4 GB per worker, smoke 4 Dec); state and covariance carried to the next chunk, gradients cut at the boundary [design]
+    lead_in_s: 10.0                  # s at the chunk start with gradient but no loss (the covariance's dependence on the deltas, pilot L2) [design]
+    outage_every: 2                  # every n-th chunk of a stream withholds GPS over the whole chunk (outage chunks, D8) [design]
+    nll_weight: 1.0                  # beta: weight of the error NLL (0.5 e' S^-1 e + 0.5 log det S, e = n, e, v_n, v_e, heading) [design]
+    nll_robust_d2: 25.0              # Mahalanobis^2 above which the NLL grows linearly in d (robust to rare GPS-driven errors) [design]
+    anchor_sigma: 0.7                # log prior width of every learned delta except the accelerometer noise [design]
+    anchor_sigma_acc: 1.5            # log prior width of the accelerometer noise (the 0.05 anchor stands in for unmodelled motion; WP5 optimum x5.6 = 1.7) [design]
+    anchor_penalty_weight: 1.0       # sum (delta / sigma)^2 per optimiser step, not divided by the number of chunks (D8) [design]
+    steps: 400                       # optimiser steps at most (streams advance one chunk per step) [design]
+    max_train_hours: 4.5             # stop training after this wall time (one-day plan) [design]
+    lr: 0.05                         # peak learning rate (AdamW), then cosine decay to lr_final [design]
+    warmup_steps: 5                  # linear warm-up steps [design]
+    lr_final: 1.0e-3                 # learning rate at the end of the cosine decay [design]
+    checkpoint_every: 25             # steps between saved deltas [design]
+    select_fracs: [0.25, 0.5, 0.75, 1.0]  # checkpoints (fraction of the steps run) compared on the development days [design]

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import torch
 from torch import Tensor
 
-from lase.filter.learned import HeadOutputs
+from lase.filter.learned import PROCESS_NOISE_TERMS, HeadOutputs
 from lase.filter.params import FilterParams, ProcessNoise
 from lase.filter.so3 import (
     quat_exp,
@@ -78,6 +78,13 @@ def propagate(
     vf, vs = params.gps_gm_var, params.gps_gm_slow_var
     gm_var = torch.tensor([vf, vf, vs, vs], dtype=dt.dtype)
     wf = iv.fog_valid * (qg / (qg + qf))  # FOG weight on body z
+    pv = learned.process_var_mult  # None: the analytical baseline, code below unchanged
+    if noise.process_var_mult is not None:  # configured multipliers (e.g. a learned B)
+        cfg_pv = torch.tensor(noise.process_var_mult, dtype=dt.dtype)[None]
+        pv = cfg_pv if pv is None else pv * cfg_pv
+    if pv is not None:  # learned gyro-z and FOG variances also move the fusion weight
+        qgz, qfz = qg * pv[:, _PN["gyr_z"]], qf * pv[:, _PN["fog_arw"]]
+        wf = iv.fog_valid * (qgz / (qgz + qfz))
     dth_fog = params.fog_sign * iv.fog_dangle - state.b_fog[:, 0] * dt - w_ie_b[:, 2] * dt
     dth_z = wf * dth_fog + (1 - wf) * w[:, 2] * dt
     phi = torch.stack([w[:, 0] * dt, w[:, 1] * dt, dth_z], dim=-1)
@@ -144,11 +151,56 @@ def propagate(
     # terrain slope changes with distance travelled, not time (none while standing)
     dist = torch.linalg.vector_norm(state.v_w[:, :2], dim=-1) * dt
     Q[:, GR, GR] = eye3[:, :2, :2] * (params.grade_rw_per_sqrt_m**2 * dist)[:, None, None]
+    if pv is not None:
+        Q = _learned_process_noise(Q, pv, noise, params, C_mid, wf, dt, dist)
 
     P_new = F @ P @ F.transpose(-1, -2) + Q
     P_new = 0.5 * (P_new + P_new.transpose(-1, -2))
     omega = torch.stack([w[:, 0], w[:, 1], dth_z / dt], dim=-1)
     return new, P_new, PropagationDiagnostics(omega_b=omega, f_b=f, fog_weight=wf, F=F)
+
+
+_PN = {k: i for i, k in enumerate(PROCESS_NOISE_TERMS)}
+
+
+def _learned_process_noise(
+    Q: Tensor,
+    pv: Tensor,
+    noise: ProcessNoise,
+    params: FilterParams,
+    C_mid: Tensor,
+    wf: Tensor,
+    dt: Tensor,
+    dist: Tensor,
+) -> Tensor:
+    """Q with the learned variance multipliers ``pv`` (B, N_PROCESS_NOISE).
+
+    Same discretisation as :func:`propagate`. Accelerometer noise is per body axis and
+    rotated into the world with the midpoint attitude (C diag(q) C^T); with equal
+    multipliers this equals the isotropic baseline term.
+    """
+    Q = Q.clone()
+    dt3 = dt[:, None, None]
+    qa = noise.acc_noise_density**2 * pv[:, _PN["acc_x"] : _PN["acc_z"] + 1]  # (B, 3) body
+    Qa = (C_mid * qa[:, None, :]) @ C_mid.transpose(-1, -2)  # world, per second
+    Q[:, P_, P_] = Qa * (dt3**3 / 3)
+    Q[:, P_, V_] = Qa * (dt3**2 / 2)
+    Q[:, V_, P_] = Qa * (dt3**2 / 2)
+    Q[:, V_, V_] = Qa * dt3
+    qg = noise.gyr_noise_density**2 * pv[:, _PN["gyr_x"] : _PN["gyr_z"] + 1]  # (B, 3)
+    qf = noise.fog_angle_random_walk**2 * pv[:, _PN["fog_arw"]]
+    th_var = torch.stack(
+        [qg[:, 0] * dt, qg[:, 1] * dt, ((1 - wf) ** 2) * qg[:, 2] * dt + (wf**2) * qf * dt],
+        dim=-1,
+    )
+    Q[:, TH, TH] = torch.diag_embed(th_var)
+    eye3 = torch.eye(3, dtype=Q.dtype).expand(Q.shape[0], 3, 3)
+    Q[:, BA, BA] = eye3 * (noise.acc_bias_rw**2 * pv[:, _PN["acc_bias_rw"], None, None] * dt3)
+    Q[:, BG, BG] = eye3 * (noise.gyr_bias_rw**2 * pv[:, _PN["gyr_bias_rw"], None, None] * dt3)
+    Q[:, BF, BF] = (noise.fog_bias_rw**2 * pv[:, _PN["fog_bias_rw"]] * dt)[:, None, None]
+    g = params.grade_rw_per_sqrt_m**2 * pv[:, _PN["grade_rw"]] * dist
+    Q[:, GR, GR] = eye3[:, :2, :2] * g[:, None, None]
+    return Q
 
 
 def boxminus(a: NavState, b: NavState) -> Tensor:

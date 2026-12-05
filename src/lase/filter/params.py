@@ -29,6 +29,18 @@ class ProcessNoise(Config):
     gyr_bias_rw: float = 1e-5  # rad/s/sqrt(s)
     fog_bias_rw: float = 1e-7  # rad/s/sqrt(s)
     wheel_scale_rw: float = 0.0  # 1/sqrt(s); 0 with a zero prior keeps the wheel scale fixed
+    # Learned variance multipliers, one per lase.filter.learned.PROCESS_NOISE_TERMS
+    # (Phase 4); None = the analytical baseline, propagation unchanged.
+    process_var_mult: tuple[float, ...] | None = None
+
+    @model_validator(mode="after")
+    def _check_multipliers(self) -> ProcessNoise:
+        from lase.filter.learned import N_PROCESS_NOISE
+
+        m = self.process_var_mult
+        if m is not None and (len(m) != N_PROCESS_NOISE or min(m) <= 0):
+            raise ValueError(f"noise.process_var_mult: {N_PROCESS_NOISE} positive values")
+        return self
 
 
 class InitialPrior(Config):

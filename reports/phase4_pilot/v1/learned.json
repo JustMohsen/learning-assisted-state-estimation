@@ -1,0 +1,21 @@
+{
+ "gnss_sigma": {
+  "anchor": 2.919691764553238,
+  "delta": -0.8454634847754467,
+  "factor": 0.42935831104625577,
+  "value": 1.2535939248042405,
+  "note": "per-axis single-fix sigma of the correlation-aware GPS model (white + both GM parts); the factor scales every part"
+ },
+ "wheel_sigma": {
+  "anchor": 0.15,
+  "delta": -0.8933465505600908,
+  "factor": 0.40928376949907885,
+  "value": 0.06139256542486182
+ },
+ "lateral_sigma": {
+  "anchor": 0.2,
+  "delta": -0.9251795933129785,
+  "factor": 0.39646021107817253,
+  "value": 0.07929204221563452
+ }
+}

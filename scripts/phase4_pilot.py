@@ -68,9 +68,9 @@ MODES = ("gps", "outages")
 
 
 class Paths:
-    def __init__(self, tag: str) -> None:
-        self.runs = repo_root() / "runs" / "phase4_pilot" / tag
-        self.out = repo_root() / "reports" / "phase4_pilot" / tag
+    def __init__(self, tag: str, root: str = "phase4_pilot") -> None:
+        self.runs = repo_root() / "runs" / root / tag
+        self.out = repo_root() / "reports" / root / tag
         self.fdir = self.out / "finalists"
 
 
@@ -208,17 +208,17 @@ def link_reference(d: Paths) -> None:
         ref.symlink_to(os.path.relpath(A_RUNS, d.fdir), target_is_directory=True)
 
 
-def run_dr(p: Parameters, d: Paths, dates: list[Any], workers: int) -> None:
+def run_dr(p: Parameters, d: Paths, dates: list[Any], workers: int, name: str = B_NAME) -> None:
     out = d.fdir / "dr"
     if (out / "summary.csv").exists():
         print(f"{time.strftime('%H:%M')} dr: cached", flush=True)
         return
     out.mkdir(parents=True, exist_ok=True)
-    pb = load_parameters(overrides=[d.fdir / B_NAME / "override.yaml"])
+    pb = load_parameters(overrides=[d.fdir / name / "override.yaml"])
     horizons = p.evaluation.acceptance.dr_horizons_s
     print(f"{time.strftime('%H:%M')} dr: {len(dates)} days x {len(wf.DR_STARTS_MIN)}", flush=True)
     rows = run_dr_consistency(
-        {B_NAME: pb.filter}, dates, horizons, wf.DR_STARTS_MIN, p, workers, run_margin_min=0.5
+        {name: pb.filter}, dates, horizons, wf.DR_STARTS_MIN, p, workers, run_margin_min=0.5
     )
     a = pd.read_csv(A_DR)
     df = pd.concat([a[a["variant"] == "reference"], pd.DataFrame(rows)], ignore_index=True)
@@ -227,21 +227,21 @@ def run_dr(p: Parameters, d: Paths, dates: list[Any], workers: int) -> None:
     print(f"{time.strftime('%H:%M')} dr: done", flush=True)
 
 
-def run_validation(d: Paths, workers: int) -> None:
+def run_validation(d: Paths, workers: int, name: str = B_NAME) -> None:
     f = d.out / "validation_by_day.csv"
     if f.exists():
         print(f"{time.strftime('%H:%M')} validation: cached", flush=True)
         return
-    pb = load_parameters(overrides=[d.fdir / B_NAME / "override.yaml"])
+    pb = load_parameters(overrides=[d.fdir / name / "override.yaml"])
     dates = sorted(load_split().dates(Split.VALIDATION))
     print(f"{time.strftime('%H:%M')} validation: {len(dates)} days x {len(MODES)}", flush=True)
-    res = run_scorecards({B_NAME: pb}, dates, list(MODES), workers)[B_NAME]
+    res = run_scorecards({name: pb}, dates, list(MODES), workers)[name]
     plain = [{k: v for k, v in r.items() if not isinstance(v, np.ndarray)} for r, _ in res]
     pd.DataFrame(plain).to_csv(d.out / "validation_sessions.csv", index=False, float_format="%.6g")
     rows = []
     for r, n in res:
         row = summarize_scorecard([(r, n)], [r["mode"]], pb)[0]
-        rows.append({"config": B_NAME, "date": str(r["date"]), "mode": r["mode"], **row})
+        rows.append({"config": name, "date": str(r["date"]), "mode": r["mode"], **row})
     by_day = pd.DataFrame(
         [{k: v for k, v in r.items() if not isinstance(v, np.ndarray)} for r in rows]
     )
@@ -260,11 +260,11 @@ VAL_COLS = {
 }
 
 
-def validation_report(d: Paths) -> list[str]:
+def validation_report(d: Paths, label: str = "B pilot") -> list[str]:
     b = pd.read_csv(d.out / "validation_by_day.csv")
     a = pd.read_csv(A_VAL)
     a = a[(a["config"] == A_VAL_CONFIG) & a["mode"].isin(MODES)].assign(config="A (v1)")
-    both = pd.concat([a, b.assign(config="B pilot")], ignore_index=True)
+    both = pd.concat([a, b.assign(config=label)], ignore_index=True)
     both["date"] = both["date"].astype(str)
     lines = [
         "## Validation days (D4; WP7 baseline runs as A)",
@@ -292,13 +292,25 @@ def evaluate(p: Parameters, d: Paths, delta: np.ndarray, workers: int) -> None:
     run_validation(d, workers)
 
 
-def report(p: Parameters, d: Paths) -> None:
+def finalist_report(
+    p: Parameters,
+    d: Paths,
+    name: str = B_NAME,
+    title: str = "Phase 4 pilot (B)",
+    label: str = "B pilot",
+) -> Path:
+    """The WP5 finalist report of ``name`` against A v1 on 22 days, plus the validation days."""
     train_days = sorted(load_split().dates(Split.TRAIN))
     dev = [x.isoformat() for x in p.evaluation.dev_sessions]
-    wf.report(d.fdir, ["reference", B_NAME], train_days, dev, p)
+    wf.report(d.fdir, ["reference", name], train_days, dev, p)
     md = d.fdir / "report.md"
-    text = md.read_text().replace("# WP5 finalists", "# Phase 4 pilot (B) vs baseline A v1", 1)
-    md.write_text(text.rstrip("\n") + "\n\n" + "\n".join(validation_report(d)))
+    text = md.read_text().replace("# WP5 finalists", f"# {title} vs baseline A v1", 1)
+    md.write_text(text.rstrip("\n") + "\n\n" + "\n".join(validation_report(d, label)))
+    return md
+
+
+def report(p: Parameters, d: Paths) -> None:
+    md = finalist_report(p, d)
     (d.out / "provenance.json").write_text(
         json.dumps(
             {

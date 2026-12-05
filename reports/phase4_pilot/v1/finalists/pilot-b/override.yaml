@@ -1,0 +1,12 @@
+filter:
+  gnss:
+    error_gm_sigma_m: 1.094863693167952
+    error_gm_slow_sigma_m: 0.5968080523542955
+    error_white_sigma_m: 0.12880749331387673
+  nonholonomic:
+    sigma_lateral_mps: 0.07929204221563452
+  prior:
+    pos_m: 0.1
+    vel_mps: 0.15
+  wheel:
+    sigma_mps: 0.06139256542486182

@@ -27,7 +27,7 @@ from lase.data.raw import RowFlag
 from lase.data.session import SensorStreams
 from lase.filter.params import FilterConfig, FilterParams
 from lase.filter.propagation import ImuInterval, propagate
-from lase.filter.runner import LearnedFn, _FogHistory
+from lase.filter.runner import LearnedFn, _FogHistory, _output_jacobian
 from lase.filter.so3 import yaw_of
 from lase.filter.state import P_, NavState
 from lase.filter.updates import (
@@ -77,6 +77,9 @@ class SegmentResult:
     out_v: list[Tensor]  # (2,)
     out_yaw: list[Tensor]  # ()
     snapshots: list[Snapshot]
+    out_cov: list[Tensor] = field(default_factory=list)  # (5, 5) n, e, v_n, v_e, heading
+    book: LoopBook | None = None  # bookkeeping after the last IMU step (to continue the run)
+    t_last_us: int | None = None  # last IMU step processed: continue with Snapshot(t_last_us, ...)
 
 
 def _detach_state(s: NavState) -> NavState:
@@ -93,12 +96,15 @@ def run_segment(
     t_grad_us: int | None = None,
     t_out_us: int | None = None,
     snapshot_every_s: float | None = None,
+    with_cov: bool = False,
 ) -> SegmentResult:
     """Run from ``start`` to ``t_end_us``.
 
     Gradients are recorded only for IMU steps at or after ``t_grad_us`` (None: never).
     Outputs are collected at every IMU step at or after ``t_out_us`` (None: none).
     Snapshots are saved every ``snapshot_every_s`` seconds (None: none).
+    With ``with_cov`` each output also carries its 5x5 covariance (axle-centre north, east,
+    v_n, v_e, heading; as ``run_filter``), differentiable inside the gradient window.
     """
     if cfg.gnss.course_enabled:
         raise NotImplementedError("gnss.course_enabled (WP4 candidate) is not in the training loop")
@@ -115,6 +121,7 @@ def run_segment(
     g = cfg.gnss
     gate2 = gate_threshold(g.gate_prob, 2)
     res = SegmentResult(state, P, [], [], [], [], [])
+    end_t, end_queued = start.t_us, start.book.last_gnss_queued  # as of the last IMU step
     next_snap = start.t_us + int(snapshot_every_s * 1e6) if snapshot_every_s else None
     last_imu: tuple[int, Tensor, Tensor] | None = None
     pending: list[tuple[int, int, int]] = []
@@ -263,6 +270,7 @@ def run_segment(
             pending.clear()
             last_imu = (t, acc, gyr)
             bk.fog_prev = fog_at.get(t)
+            end_t, end_queued = t, bk.last_gnss_queued
             if t_out_us is not None and t >= t_out_us:
                 C = state.C_wb
                 w_b = body_rate(gyr, state)
@@ -273,6 +281,9 @@ def run_segment(
                 res.out_p.append(p_b[0, :2])
                 res.out_v.append(v_b[0, :2])
                 res.out_yaw.append(yaw_of(C)[0])
+                if with_cov:
+                    J = _output_jacobian(C, l_imu)
+                    res.out_cov.append((J @ P @ J.transpose(-1, -2))[0])
         if next_snap is not None and t >= next_snap:
             res.snapshots.append(
                 Snapshot(
@@ -284,6 +295,10 @@ def run_segment(
             )
             next_snap += int(snapshot_every_s * 1e6)  # type: ignore[operator]
     res.state, res.P = state, P
+    # GPS / wheel events after the last IMU step are still pending: they are dropped here and
+    # read again by a run continued from (t_last_us, state, P, book), as with snapshots
+    res.book = LoopBook(**{**bk.__dict__, "reacq": list(bk.reacq), "last_gnss_queued": end_queued})
+    res.t_last_us = end_t
     return res
 
 

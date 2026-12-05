@@ -1,0 +1,127 @@
+{
+ "baseline": "baseline-a-v1",
+ "a_runs": "reports/phase3_baseline/wp5/finalists/reference",
+ "a_validation": "reports/phase3_baseline/wp7/summary_by_day.csv",
+ "pilot_days": [
+  "2012-01-08",
+  "2012-02-02",
+  "2012-02-05",
+  "2012-02-19",
+  "2012-03-25",
+  "2012-05-11",
+  "2012-08-04",
+  "2012-09-28",
+  "2012-12-01"
+ ],
+ "git": {
+  "commit": "fb7df51440c65ae8ec44aaeee6887075e09c08de",
+  "dirty": true
+ },
+ "written": "2026-12-04 19:41:58",
+ "training": {
+  "device": "cpu",
+  "dtype": "float64",
+  "batch_size": 64,
+  "seeds_dev": [
+   0
+  ],
+  "seeds_report": [
+   0,
+   1,
+   2
+  ],
+  "windows": {
+   "burn_in_s": 20.0,
+   "loss_window_s": 10.0,
+   "carry_state": true,
+   "grad_through_burn_in": true
+  },
+  "optimizer": {
+   "name": "adamw",
+   "lr": 0.01,
+   "lr_final": 0.0001,
+   "warmup_steps": 20,
+   "schedule": "cosine",
+   "weight_decay": 0.0,
+   "grad_clip_norm": 1.0
+  },
+  "early_stopping": {
+   "max_steps": 2000,
+   "val_every_steps": 100,
+   "patience": 5
+  },
+  "loss": {
+   "innovation_nll_weight": 0.0,
+   "huber_delta": 2.0,
+   "pos_scale_m": 3.0,
+   "heading_scale_rad": 0.03,
+   "vel_scale_mps": 0.2,
+   "pos_weight": 1.0,
+   "heading_weight": 1.0,
+   "vel_weight": 1.0,
+   "anchor_penalty_weight": 1.0
+  },
+  "anchor_sigma": {
+   "gnss_sigma": 0.7,
+   "wheel_sigma": 0.7,
+   "lateral_sigma": 0.7,
+   "vertical_sigma": 0.7,
+   "acc_noise_density": 0.7,
+   "gyr_noise_density": 0.7,
+   "fog_angle_random_walk": 0.35,
+   "grade_rw": 0.7,
+   "wheel_scale_offset": 0.01,
+   "encoder_pitch_coef_m": 0.04
+  },
+  "slow_grid": {
+   "fog_bias_prior_radps": [
+    3e-05,
+    0.0001,
+    0.0003
+   ],
+   "fog_bias_rw": [
+    3e-07,
+    1e-06,
+    3e-06
+   ],
+   "gnss_error_sigma_m": [
+    1.5,
+    2.53
+   ],
+   "gnss_error_tau_s": [
+    20.0,
+    55.0
+   ],
+   "round2_fog_bias_rw_factors": [
+    0.333,
+    1.0,
+    3.0
+   ],
+   "round3_enabled": true,
+   "round3_bias_rw_factors": [
+    0.333,
+    3.0
+   ]
+  },
+  "pilot": {
+   "n_sessions": 9,
+   "snapshot_every_s": 30.0,
+   "steps": 40,
+   "lr": 0.05,
+   "warmup_steps": 5,
+   "chunks_per_step": 18,
+   "workers": 9
+  },
+  "pilot_c": {
+   "hidden": 32,
+   "mult_bound": 4.0,
+   "grid_hz": 10.0,
+   "gru_warmup_s": 30.0,
+   "steps": 120,
+   "lr": 0.003,
+   "warmup_steps": 3,
+   "chunks_per_step": 9,
+   "seed": 0
+  }
+ }
+}

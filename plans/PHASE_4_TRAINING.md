@@ -2,6 +2,8 @@
 
 *Detailed plan for Phase 4 of [DEVELOPMENT_PLAN.md](../DEVELOPMENT_PLAN.md). Written 15 November 2026 with the user. Builds on the Phase 3 analytical baseline (method A).*
 
+**4 December 2026:** the full plan was estimated at 2–5 weeks. A one-day **Phase 4 beta** runs first: [PHASE_4_BETA.md](./PHASE_4_BETA.md).
+
 ## 1. Purpose
 
 1. **Training machinery:** backpropagation through the complete filter (propagation, wheel / GPS / lateral-constraint updates, Joseph form) over chunks of real data, fast enough to be practical.
@@ -81,6 +83,12 @@ Selection during training (D6) uses full replays on training days. The 22-day ch
 
 Results: `reports/phase4_pilot/v1/`. The question it answers: does short-chunk training still drift toward overconfidence once A is honest?
 
+**Answer (4 December): yes.**
+- **Learned values:** GPS, wheel and lateral σ ×0.43 / 0.41 / 0.40.
+- **Accuracy:** 14% better median on the 22 days.
+- **Consistency and robustness:** fails D1 (NEES 4.8, coverage 0.74) and D22 (excursions up to 803 s, 320 good fixes locked out). It is also out of the no-GPS band, and worse on 2013-01-10.
+- **The rule rejects it.** The new objective (D8) is needed: [README](../reports/phase4_pilot/v1/README.md).
+
 ## 2. Decisions (agreed with the user)
 
 ### D1. What B learns
@@ -134,6 +142,24 @@ loss = (1 − α) · task_loss + α · innovation_NLL + anchor_penalty
 
 **innovation_NLL:** the Gaussian negative log-likelihood of GPS, wheel and lateral-constraint innovations under the filter's own predicted innovation covariance. It needs no reference, and pushes the noise toward honest uncertainty.
 
+**Update, 4 December 2026 (D8, agreed): objective v2.** The pilot's loss scored only the errors, so a short chunk paid nothing for an overconfident covariance (pilot learning L4). The revised loss:
+
+```text
+loss = task_loss + β · error_NLL + α · innovation_NLL + anchor_penalty
+error_NLL = ½ eᵀ P⁻¹ e + ½ log det P   over the scored errors e (position at graph nodes, heading,
+                                       velocity; pitch too if the reference pitch is good enough)
+```
+
+- **error_NLL** (new): a proper scoring rule. It rewards accuracy and honest uncertainty together, which is what the section 1b checks test.
+- **innovation_NLL:** α > 0 is allowed now, because A is honest.
+- **anchor_penalty:** no longer divided by the number of chunks (resolves O7).
+- **Two chunk kinds, matching the two evaluation modes:**
+  - tracking chunks, with GPS;
+  - outage chunks, with GPS off over the loss window, so dead-reckoning growth is scored. This is where the pitch block shows.
+- **Horizon:** each training day runs as a chronological stream with carried state (D3.4), so the covariance is B's own and not A's warm start. Loss windows are 60–120 s, with gradient checkpointing.
+- **Selection:** full replays of the development days during training (J plus the checks), for early stopping. The final gate is the 22-day rule of section 1b.
+- β, α, the window lengths and the share of outage chunks become named parameters in the `training` section when this is implemented.
+
 ### D3. Speed: batched masked training runner
 
 The baseline runs at ~2 ms per IMU step forward, roughly 6–8 ms with the backward pass. The training days hold ~5 M IMU steps, so a single-process pass is ~10 h. The plan:
@@ -156,9 +182,17 @@ The baseline runs at ~2 ms per IMU step forward, roughly 6–8 ms with the backw
    - Likely best value: a many-core CPU instance (FP64 + tiny sequential operations suit CPUs). GPUs pay off only with very large batches and data-centre FP64.
    - The account and provider choice are the user's.
 
+**Update, 4 December 2026 (D9, agreed): this laptop only, for now.**
+- **Hardware:** Apple M5, 10 CPU cores (4 performance, 6 efficiency), 16 GB.
+- **No cloud spend** until this decision is revisited.
+- **CPU only (user, 4 December):** the filter stays float64 on the CPU. The Apple GPU is not used for now, and the float32 filter experiment (section 5) is not pursued.
+- **Memory:** at most ~9 parallel workers, with nothing else heavy alongside. On 4 December, two extra session runs next to 9 training workers pushed the machine 6.6 GB into swap and stalled one pilot step for 18 min.
+
 ### D4. Discrete decisions
 
 Gating, re-acquisition and interval splitting stay as they are. Gradients flow through continuous quantities only.
+
+**Confirmed, 4 December 2026 (D10):** the logic thresholds (gates, the wheel-gate run limit, GPS spacing, re-acquisition and settling) are not learned in Phase 4, by gradient or by full-replay search. They stay at the Phase 3 values.
 
 ### D5. Validation before learning on real data
 
@@ -211,6 +245,25 @@ Some quantities only affect the estimate over minutes, so 30 s chunks give them 
 - Cost: one full replay of the training days per run, parallel over sessions on local cores; measured on the first run before scheduling the rest.
 
 ## 3. Work order
+
+**Revised order (4 December 2026; D8–D10, laptop only).** The original diagram and table below still describe the individual steps.
+
+| # | Step | Status |
+|---|---|---|
+| 0 | Re-based pilot (section 1b): does short-chunk training still drift toward overconfidence with an honest A? | running |
+| 1 | Machinery: | in progress |
+| | • learnable process noise (`HeadOutputs.process_var_mult`, 11 terms; Phase 3 bit-identical when absent) | done, in a worktree |
+| | • objective v2 (D8) | |
+| | • chronological streams with carried state | |
+| | • a fixed monitoring chunk set | |
+| | • `run_session` accepting learned values (open item C3; per-axis noise has no configuration field) | |
+| 2 | Speed: profile, then the batched masked runner on the CPU (D9: CPU only), measured | |
+| 3 | Simulation recovery (D5): known process noise, plus a correlated balancing-like disturbance (what does a white-noise B learn from it?) | |
+| 4 | B on real data: the pitch block (accelerometer x/y/z, gyro x/y, accelerometer-bias and grade random walks, vertical σ) jointly with wheel, lateral and GPS σ. 3 seeds; selection on development-day replays; gate = the section 1b rule; then the validation days | |
+| 5 | Slow group (D7) and stage-2 constants (encoder coefficient, wheel-scale offset) | |
+| 6 | Report; context test (does the best noise per segment vary with the sensor context?) to shape method C (Phase 5) | |
+
+Logic thresholds are not learned (D10).
 
 ```mermaid
 flowchart TD

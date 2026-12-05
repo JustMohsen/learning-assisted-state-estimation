@@ -193,6 +193,28 @@ class PilotCParams(Config):
     seed: int = 0
 
 
+class BetaParams(Config):
+    """Phase 4 beta (plans/PHASE_4_BETA.md): objective v2 on chronological day streams."""
+
+    n_sessions: int = 9
+    workers: int = 9
+    chunk_s: float = 40.0
+    lead_in_s: float = 10.0
+    outage_every: int = 2
+    nll_weight: float = 1.0
+    nll_robust_d2: float = 25.0
+    anchor_sigma: float = 0.7
+    anchor_sigma_acc: float = 1.5
+    anchor_penalty_weight: float = 1.0
+    steps: int = 400
+    max_train_hours: float = 4.5
+    lr: float = 0.05
+    warmup_steps: int = 5
+    lr_final: float = 1.0e-3
+    checkpoint_every: int = 25
+    select_fracs: tuple[float, ...] = (0.25, 0.5, 0.75, 1.0)
+
+
 class TrainingParams(Config):
     """Method B training (Phase 4, plans/PHASE_4_TRAINING.md)."""
 
@@ -209,6 +231,7 @@ class TrainingParams(Config):
     slow_grid: SlowGridParams = SlowGridParams()
     pilot: PilotParams = PilotParams()
     pilot_c: PilotCParams = PilotCParams()
+    beta: BetaParams = BetaParams()
 
 
 class Parameters(Config):
