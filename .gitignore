@@ -37,3 +37,6 @@ external/*
 # Per-node arrays of the WP5 finalists (re-creatable; the CSVs carry the results)
 reports/phase3_baseline/wp5/finalists/*/nodes/
 reports/phase4_pilot/*/finalists/*/nodes/
+reports/phase4_beta/**/nodes/
+reports/phase5_beta/**/nodes/
+reports/phase7_final/**/nodes/

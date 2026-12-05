@@ -2,6 +2,7 @@
 
     uv run python scripts/phase4_beta.py STEP [--workers N]
     STEP: smoke | sim | train | select | eval | rts | report | night (= select, eval, rts, report)
+          | test (after night; once)
 
 Plan: plans/PHASE_4_BETA.md. Settings: ``training.beta`` in configs/parameters.yaml.
 
@@ -19,7 +20,10 @@ Plan: plans/PHASE_4_BETA.md. Settings: ``training.beta`` in configs/parameters.y
 - rts: the RTS smoother check of B on the development days (scripts/rts_check.py), next to A's.
 - report: reports/phase4_beta/summary.md.
 
-Test days are not touched. Every step reuses saved outputs, so the night pipeline can resume.
+- test: the held-out test days, run once for A v1 and the frozen B, both modes and the no-GPS
+  band (plan section 4b, added at the user's request) -> reports/phase4_beta/test/.
+
+No other step touches the test days. Every step reuses saved outputs, so the pipeline can resume.
 """
 
 from __future__ import annotations
@@ -42,6 +46,8 @@ import torch
 import yaml
 
 from lase.data.splits import Split, load_split
+from lase.evaluation.dead_reckoning import band_score, summarize_dr
+from lase.evaluation.objective import verdict
 from lase.parameters import Parameters, load_parameters
 from lase.training.beta import (
     TERMS,
@@ -378,6 +384,213 @@ def rts(workers: int) -> None:
     subprocess.run([*cmd, "--override", str(ov), "--workers", str(workers)], check=True)
 
 
+TEST = OUT / "test"
+TEST_NAMES = {"reference": "A v1 (Phase 3)", B_NAME: "B beta (Phase 4)"}
+# Published position RMSE (m) of Song et al.'s NCLT fusion code on the same three test days
+# (github.com/SongJgit/filternet, "RMSE in Meters for Different Methods on Test Dataset", read
+# 5 December 2026). Their protocol differs: 1 Hz, gated GPS, vendor IMU heading, start at the
+# reference pose; a literature context, not a like-for-like comparison.
+SONG_RMSE = {
+    "GPS only (gated)": (46.141, 19.500, 34.538),
+    "wheel+GPS EKF": (18.76, 12.29, 8.94),
+    "wheel+GPS KalmanNet arch. 1": (15.520, 7.806, 7.087),
+    "wheel+GPS KalmanNet arch. 2": (14.899, 8.916, 8.490),
+    "wheel+GPS Split-KalmanNet": (16.105, 10.037, 6.532),
+    "wheel+GPS SIKNet (their best)": (14.434, 7.687, 5.999),
+}
+SONG_DAYS = ("2012-11-04", "2012-11-16", "2013-04-05")
+PHASE2_BASELINES = repo_root() / "reports" / "phase2_eval" / "baselines_by_session.csv"
+
+
+def literature_lines(res: dict[str, Any], days: list[str]) -> list[str]:
+    """Whole-session position RMSE per test day: A and B (GPS mode), Phase 2's fixed baselines,
+    and Song et al.'s published numbers."""
+    cols = [d for d in SONG_DAYS if d in days]
+    lines = [
+        "## Literature context: position RMSE per test day (m)",
+        "",
+        "Same days and whole sessions as Song et al. (their trajectory lengths match ours to the "
+        "second). Not like-for-like: they filter at 1 Hz with gated GPS, the IMU's vendor heading "
+        "and a start at the reference pose; we run at sensor rate with the FOG and raw GPS. Ours: "
+        "GPS mode, RMSE over the reference graph nodes.",
+        "",
+        "| method | " + " | ".join(cols) + " | avg |",
+        "|---|" + "---|" * (len(cols) + 1),
+    ]
+
+    def row(label: str, vals: list[float]) -> str:
+        avg = float(np.mean(vals)) if vals and all(np.isfinite(vals)) else math.nan
+        return f"| {label} | " + " | ".join(wf._f(v, 2) for v in vals) + f" | {wf._f(avg, 2)} |"
+
+    for n, label in TEST_NAMES.items():
+        by_day = {r["date"]: r for r, nodes in res[n] if r["mode"] == "gps" and nodes is not None}
+        lines.append(
+            row(
+                f"**{label}**",
+                [float(by_day.get(d, {}).get("nodes_pos_rmse_m", math.nan)) for d in cols],
+            )
+        )
+    if PHASE2_BASELINES.exists():
+        p2 = pd.read_csv(PHASE2_BASELINES)
+        p2["date"] = p2["date"].astype(str)
+        for method in ("raw GPS", "NCLT odometry"):
+            sub = p2[p2["method"] == method].set_index("date")
+            vals = [float(sub["nodes_pos_rmse_m"].get(d, math.nan)) for d in cols]
+            lines.append(row(f"{method} (Phase 2 baseline, ours)", vals))
+    for label, vals in SONG_RMSE.items():
+        lines.append(row(f"Song et al.: {label}", [vals[SONG_DAYS.index(d)] for d in cols]))
+    return [*lines, ""]
+
+
+def test_days(p: Parameters, workers: int) -> None:
+    """The held-out test days, run once for A v1 and the chosen B (plan section 4b).
+
+    Both configurations are frozen before this step: A since Phase 3 (D30), B by the selection on
+    training days (step eval). A crash resumes with the same configurations; a finished run is
+    never rerun.
+    """
+    if (TEST / "report.md").exists():
+        print(f"{time.strftime('%H:%M')} test: finished (run once, not rerun)", flush=True)
+        return
+    ov_b = OUT / "finalists" / B_NAME / "override.yaml"
+    if not ov_b.exists() or not (OUT / "select" / "selection.json").exists():
+        raise SystemExit("test: B is not frozen yet; run select and eval first")
+    fdir = TEST / "finalists"
+    dates = sorted(load_split().dates(Split.TEST))
+    cfgs = {"reference": wf._yaml(pp.A_RUNS / "override.yaml"), B_NAME: wf._yaml(ov_b)}
+    TEST.mkdir(parents=True, exist_ok=True)
+    reg = TEST / "preregistration.json"
+    if reg.exists():
+        if json.loads(reg.read_text())["overrides"] != json.loads(json.dumps(cfgs)):
+            raise SystemExit(f"{reg}: the frozen configurations changed; the test run is once only")
+    else:
+        sel = json.loads((OUT / "select" / "selection.json").read_text())
+        reg.write_text(
+            json.dumps(
+                {
+                    "plan": "plans/PHASE_4_BETA.md section 4b",
+                    "requested": "user, 5 December 2026: held-out score of Phase 4 next to Phase 3",
+                    "test_days": [x.isoformat() for x in dates],
+                    "modes": list(pp.MODES),
+                    "dr_starts_min": list(wf.DR_STARTS_MIN),
+                    "b_checkpoint": sel["chosen"],
+                    "overrides": cfgs,
+                    "git": git_state(),
+                    "frozen": time.strftime("%Y-%m-%d %H:%M:%S"),
+                },
+                indent=1,
+            )
+            + "\n"
+        )
+    for name, ov in cfgs.items():
+        wf.run_finalist(fdir / name, name, ov, dates, workers, None)
+    wf.run_dr(fdir / "dr", {n: fdir / n for n in cfgs}, dates, p, workers, smoke=False)
+    test_report(p, fdir, dates)
+
+
+def test_report(p: Parameters, fdir: Path, dates: list[Any]) -> None:
+    s = wf.objective_settings(p)
+    days = [x.isoformat() for x in dates]
+    res = {n: wf.load_results(fdir / n) for n in TEST_NAMES}
+    lines = [
+        "# Test days: Phase 4 beta (B) vs baseline A v1 (Phase 3)",
+        "",
+        f"Run once ({time.strftime('%Y-%m-%d %H:%M')}) on the held-out test days "
+        f"{', '.join(days)}; plan: plans/PHASE_4_BETA.md section 4b. Both configurations were "
+        "frozen before the run (preregistration.json). J is B relative to A (1 = A, lower is "
+        "better; D24). The tuning rule: J more than 1% better and better on at least 75% of the "
+        "days (with 3 days: all 3).",
+        "",
+    ]
+    rep: dict[str, Any] = {"days": days, "modes": {}}
+    for mode in pp.MODES:
+        rows = {n: wf.pooled(res[n], mode, days, p) for n in TEST_NAMES}
+        lines += [
+            f"## Mode: {mode}",
+            "",
+            "| method | median m | mean m | p95 m | heading RMSE deg | NEES mean | cov95 | "
+            "excursion longest s | lock-out good fixes max | failed | checks |",
+            "|---|---|---|---|---|---|---|---|---|---|---|",
+        ]
+        mrep: dict[str, Any] = {}
+        for n, label in TEST_NAMES.items():
+            row = rows[n][0]
+            checks = {k: bool(v) for k, v in row.items() if str(k).startswith("pass_")}
+            failed = [k for k, ok in checks.items() if not ok]
+            lines.append(
+                f"| {label} | {wf._f(row.get('nodes_pos_median_m'))} | "
+                f"{wf._f(row.get('nodes_pos_mean_m'))} | {wf._f(row.get('nodes_pos_p95_m'))} | "
+                f"{wf._f(row.get('nodes_heading_rmse_deg'), 2)} | "
+                f"{wf._f(row.get('nodes_nees_pos_mean'), 2)} | "
+                f"{wf._f(row.get('nodes_nees_pos_cov95'), 3)} | "
+                f"{wf._f(row.get('nodes_nees_pos_excursion_longest_s'), 0)} | "
+                f"{wf._f(row.get('gps_lockout_good_fixes_max'), 0)} | "
+                f"{int(row.get('failed_sessions', 0))} | "
+                f"{'all pass' if checks and not failed else 'FAIL ' + ', '.join(failed)} |"
+            )
+            mrep[n] = {
+                "pooled": {k: v for k, v in row.items() if not isinstance(v, np.ndarray)},
+                "checks": checks,
+            }
+        (ra, sa), (rb, sb) = rows["reference"], rows[B_NAME]
+        v = verdict(rb, ra, sb, sa, s)
+        dm = wf._pct(rb["nodes_pos_median_m"], ra["nodes_pos_median_m"])
+        d95 = wf._pct(rb["nodes_pos_p95_m"], ra["nodes_pos_p95_m"])
+        lines += [
+            "",
+            f"B vs A: J {wf._f(v['J'], 4)} (track {wf._f(v['J_track'], 4)}, outage "
+            f"{wf._f(v['J_outage'], 4)}); better on {v['days_improved']}/{v['days']} days; "
+            f"tuning rule {'pass' if v['better'] else 'fail'}; median {dm:+.1f}%, p95 {d95:+.1f}%.",
+            "",
+            "| day | A median m | B median m | A p95 m | B p95 m | J (B vs A) |",
+            "|---|---|---|---|---|---|",
+        ]
+        for day in days:
+            a_d, b_d = sa.get(day, {}), sb.get(day, {})
+            lines.append(
+                f"| {day} | {wf._f(a_d.get('nodes_pos_median_m'))} | "
+                f"{wf._f(b_d.get('nodes_pos_median_m'))} | {wf._f(a_d.get('nodes_pos_p95_m'))} | "
+                f"{wf._f(b_d.get('nodes_pos_p95_m'))} | "
+                f"{wf._f(v['per_day'].get(day, math.nan), 4)} |"
+            )
+        lines.append("")
+        mrep["verdict"] = {k: v[k] for k in ("J", "J_track", "J_outage", "days_improved", "days")}
+        mrep["verdict"].update(rule=v["better"], per_day=v["per_day"], median_pct=dm, p95_pct=d95)
+        rep["modes"][mode] = mrep
+    runs = pd.read_csv(fdir / "dr" / "runs.csv")
+    summ = summarize_dr(runs)
+    lines += [
+        "## No-GPS dead-reckoning band (D1: normalised RMS 0.7-1.5 at every horizon)",
+        "",
+        "| method | score (mean abs ln z) | in band | z min | z max |",
+        "|---|---|---|---|---|",
+    ]
+    rep["dr"] = {}
+    for n, label in TEST_NAMES.items():
+        b = band_score(summ, n)
+        rep["dr"][n] = b
+        lines.append(
+            f"| {label} | {wf._f(b['score'])} | {'yes' if b['in_band'] else 'no'} | "
+            f"{wf._f(b['z_min'], 2)} | {wf._f(b['z_max'], 2)} |"
+        )
+    lines += [
+        "",
+        "| method | horizon s | n | z along | z cross | heading sqrt(NEES) | along m | cross m |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for _, r in summ.iterrows():
+        lines.append(
+            f"| {TEST_NAMES.get(r['variant'], r['variant'])} | {r['horizon_s']:g} | {int(r['n'])} | "
+            f"{wf._f(r['z_along_rms'], 2)} | {wf._f(r['z_cross_rms'], 2)} | "
+            f"{wf._f(math.sqrt(r['nees_head_mean']), 2)} | {wf._f(r['err_along_rms_m'], 2)} | "
+            f"{wf._f(r['err_cross_rms_m'], 2)} |"
+        )
+    lines += ["", *literature_lines(res, days)]
+    (TEST / "report.json").write_text(json.dumps(rep, indent=1, default=float) + "\n")
+    (TEST / "report.md").write_text("\n".join(lines) + "\n")
+    print(f"{time.strftime('%H:%M')} test: {TEST / 'report.md'}", flush=True)
+
+
 def summary(p: Parameters) -> None:
     lines = [f"# Phase 4 beta: summary ({time.strftime('%Y-%m-%d %H:%M')})", ""]
     lj = OUT / "learned.json"
@@ -448,7 +661,8 @@ def summary(p: Parameters) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("step")
-    ap.add_argument("--workers", type=int, default=9)
+    ap.add_argument("--workers", type=int, default=10)
+    ap.add_argument("--phase7", action="store_true", help="test step: run it (Phase 7 only)")
     a = ap.parse_args()
     p = load_parameters()  # snapshot once
     OUT.mkdir(parents=True, exist_ok=True)
@@ -466,9 +680,18 @@ def main() -> int:
     if a.step in ("eval", "night"):
         evaluate(p, a.workers)
     if a.step in ("rts", "night"):
-        rts(min(a.workers, 6))
+        rts(a.workers)
     if a.step in ("report", "night"):
         summary(p)
+    if a.step == "test":  # separate from night on purpose: run once, after every method is frozen
+        if not a.phase7:
+            print(
+                f"{time.strftime('%H:%M')} test: deferred to Phase 7 (user decision, 5 December "
+                "02:15): A, B and C run on the test days together once all are frozen",
+                flush=True,
+            )
+            return 0
+        test_days(p, a.workers)
     return 0
 
 

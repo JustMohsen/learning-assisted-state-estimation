@@ -60,6 +60,34 @@ Not learned: gyro z, the FOG terms and the bias priors (slow group); vertical σ
 
 B is evaluated through configuration overrides: the measurement σ with `config_with`, the process noise with a new optional `noise.process_var_mult` (None in Phase 3), so every Phase 3 tool runs unchanged.
 
+### 4b. Test days: run once (added 5 December 2026, 00:45, at the user's request)
+
+**Deferred to Phase 7 (user decision, 5 December 02:15).** The user plans to finish the project, Phase 7 included, within a day. So A, B and C (Phase 5) run on the test days together, once all three are frozen, and nobody sees a test number before then. The `test` step below is unchanged, but it runs only with `--phase7`.
+
+**Why:** the project may stop after this phase, so the user wants a held-out score for Phase 4 next to Phase 3's. No phase has run the 3 test days yet (2012-11-04, 2012-11-16, 2013-04-05). Phase 3 reported the validation days only, and Phase 2 ran only its fixed reference baselines (raw GPS, NCLT odometry) on them.
+
+**What runs, after the night pipeline, as its last step (`scripts/phase4_beta.py test`):**
+- **Both configurations, frozen beforehand:**
+  - A = `baseline-a-v1` (the WP5 `reference` overrides);
+  - B = the checkpoint chosen by selection on the training days, i.e. the `beta-b` overrides evaluated in step 4.2.
+- **Both modes** on the 3 test days, plus the no-GPS dead-reckoning band (4 starts per day).
+
+**What is reported, whatever the outcome:**
+- for each mode, pooled over the 3 days, A and B side by side:
+  - median, mean, p95 position error;
+  - NEES, 95% coverage, longest excursion, lock-out;
+  - the D1/D22 checks;
+- J of B against A, the tuning rule and the per-day J;
+- the no-GPS band score for A and for B;
+- **literature context** (added 02:10, before any result): whole-session position RMSE per test day for A and B (GPS mode) next to Song et al.'s published numbers on the same 3 days, and next to Phase 2's fixed baselines (raw GPS, NCLT odometry).
+  - Song et al.'s numbers come from the FilterNet repository's table "RMSE in Meters for Different Methods on Test Dataset". The best is the wheel+GPS EKF at 13.33 m average, or 9.37 m for SIKNet.
+  - It is not like-for-like: they filter at 1 Hz with gated GPS, the IMU's vendor heading and a start at the reference pose.
+
+**Rules:**
+- The run happens once. It is resumable only after a crash, with the same frozen configurations.
+- No configuration, threshold or choice changes after the results are seen.
+- With 3 days the tuning rule needs B better on all 3 (75% rounded up). The result is a small-sample confirmation, not a new selection.
+
 ## 5. Day plan (Friday 4 → Saturday 5 December)
 
 | When | What |
@@ -68,7 +96,7 @@ B is evaluated through configuration overrides: the measurement σ with `config_
 | 16:00–16:30 | Pilot results. Merge into main; full unit suite |
 | 16:30–17:30 | **Smoke run:** 2 days × 5 steps, measuring step time, memory and gradient balance. **Simulation sanity check:** from a wrong start (accelerometer δ = ±1) on simulated data with known noise, does the objective-v2 gradient point back to the truth, and does the task-only gradient? |
 | 17:30–~22:30 | Training (~200 steps) |
-| ~22:30–~03:30 | Overnight pipeline: selection (~2 h), 22 days in both modes (~70 min), no-GPS band (~20 min), validation days (~15 min), RTS check (~35 min) |
+| ~22:30–~03:30 | Overnight pipeline: selection (~2 h), 22 days in both modes (~70 min), no-GPS band (~20 min), validation days (~15 min), RTS check (~35 min); then the test days, run once (§4b, ~40 min) |
 | Saturday morning (~2 h) | Report (`reports/phase4_beta/`): learned values, B vs A by the rule, pitch-block z, learnings, and what the full Phase 4 should keep or change. Commit with the user's OK |
 
 **Fallbacks:**

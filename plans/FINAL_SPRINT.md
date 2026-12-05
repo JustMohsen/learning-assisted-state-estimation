@@ -1,0 +1,51 @@
+# Final sprint: Phase 4 beta → Phase 5 beta → Phase 7 (5–6 December 2026)
+
+*Started 5 December 2026, 02:30. Any agent resuming work reads this file first, then continues with the first unchecked item.*
+
+## The user's instructions (5 December, ~02:15, before an 8–10 h absence)
+
+- **Goal:** finish the project's work within ~18 h, by about 20:00 on 5 December. The day after, the user documents it as a complete project: what we did, and how the approaches compare. Later improvements to Phases 4 and 5 are possible, but not now.
+- **Order:**
+  1. Finish the Phase 4 beta, document it, commit and push.
+  2. Phase 5, expedited as a Phase 5 beta.
+  3. **Skip Phase 6.**
+  4. Phase 7: the comparison.
+- **Approach:**
+  - Highest-ROI items only; minimise work.
+  - Work at my discretion.
+  - Full laptop resources: no other apps, use as many workers as needed (10).
+- **Commits:** commit and push without approval *for this session*. Use explicit paths, never `src/lase/learning/context_net.py`, and run the full pre-commit before every push.
+- **Test days:** deferred to Phase 7. A, B and C run on the test days together, once all are frozen (user decision, 02:15). Nothing reads test-day data before then.
+- **Wake-up:** a session cron (`ccadf95c`, hourly at :17) resumes work if a usage-limit pause stopped it. Delete it when everything is done (CronList / CronDelete).
+- **On return:** the user asks for a Phase 4 update and a Phase 5 update.
+
+## Checklist
+
+### Phase 4 beta
+- [x] Training: 211 steps at the 4.5 h cap (00:18).
+- [ ] Night pipeline (`reports/phase4_beta/beta.sh`, running since 01:45 at full priority with 10 workers): selection → 22 days → band → validation → RTS → summary. The test step is a no-op without `--phase7`.
+- [ ] Phase 4 beta report, `reports/phase4_beta/README.md`:
+  - learned values;
+  - B vs A by the §1b rule;
+  - validation days;
+  - pitch-block RTS z;
+  - learnings;
+  - keep/change list.
+- [ ] Update the plans (PHASE_4_BETA, PHASE_4_TRAINING status) and the README status. Commit and push.
+
+### Phase 5 beta (method C), highest ROI
+- [ ] Plan, `plans/PHASE_5_BETA.md`: a short version of DEVELOPMENT_PLAN §9.
+- [ ] Code and tests.
+- [ ] Smoke run.
+- [ ] Training.
+- [ ] Evaluation by the same rule as B.
+- [ ] Report. Commit and push.
+
+### Phase 7: final comparison
+- [ ] Run A, B and C once on the 3 test days, both modes plus the no-GPS band. This reuses `scripts/phase4_beta.py test` (extended for C), with the literature table (Song et al.) and the Phase 2 baselines.
+- [ ] Phase 7 report: the A/B/C comparison on training, validation and test days, plus cost.
+- [ ] README and REVIEW_PHASES status. Commit and push. Delete the cron job.
+
+## Log
+
+- 02:30: sprint started. The Phase 4 night pipeline is at selection checkpoint 100. The test step is deferred to Phase 7.
