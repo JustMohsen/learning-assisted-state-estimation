@@ -57,6 +57,11 @@ All three methods pass every D1 consistency check and every D22 GPS-robustness c
    - Our filters average 2.8 m position RMSE on Song et al.'s three test days.
    - Their published numbers are 13.3 m for their wheel+GPS EKF and 9.4 m for their best KalmanNet.
    - The protocols differ (sensor rate with the FOG and the measured GPS error model, against 1 Hz with gated GPS and vendor heading), so the ~3–4× gap reflects the sensor model and fusion design as much as the method.
+   - **Follow-up ([LITERATURE_GAP.md](LITERATURE_GAP.md)):**
+     - The gap is between the classical filters: their EKF scores 13.3 m against A's 2.8 m.
+     - No leakage was found.
+     - It traces to their heading input (the IMU's own heading, measured at ~12° RMS off against our 1.7°), bad-fix handling, the unmodelled 1.15 s GPS delay, and a 1.8 m bias in their GPS frame offsets.
+     - Their filter has not been rerun (Track E).
 7. **Cost:** every method runs about 5–6× faster than real time on one CPU core (Python/PyTorch, float64). C's network adds under 1 s per 80 min session.
 
 ## What this beta scope leaves open (if the project continues)

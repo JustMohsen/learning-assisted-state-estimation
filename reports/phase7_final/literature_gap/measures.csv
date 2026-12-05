@@ -1,0 +1,27 @@
+measure,mode,A,B,C
+median position error (m),gps,2.302,2.256,2.295
+p95 position error (m),gps,4.924,4.942,4.768
+"position RMSE, mean of days (m)",gps,2.793,2.782,2.784
+heading RMSE (deg),gps,1.639,1.624,1.618
+velocity RMSE (m/s),gps,0.2119,0.2012,0.2006
+drift over 10 s windows (m),gps,0.7188,0.6974,0.6938
+drift over 60 s windows (m),gps,2.049,2.036,2.033
+position NEES (ideal ~1),gps,0.9386,1.017,1.125
+median position error (m),outages,2.497,2.49,2.599
+p95 position error (m),outages,5.113,5.006,5.034
+"position RMSE, mean of days (m)",outages,3.027,2.973,3.039
+heading RMSE (deg),outages,1.677,1.658,1.661
+velocity RMSE (m/s),outages,0.2121,0.2013,0.2008
+drift over 10 s windows (m),outages,0.7472,0.721,0.7247
+drift over 60 s windows (m),outages,2.098,2.07,2.089
+error 30 s into an outage (m),outages,3.024,2.673,2.605
+error 60 s into an outage (m),outages,2.898,2.686,2.779
+error 120 s into an outage (m),outages,2.919,2.873,2.858
+median error while GPS is out (m),outages,2.787,2.672,2.715
+position NEES (ideal ~1),outages,1.045,1.081,1.255
+RMS error 10 s after GPS is cut (m),nogps,0.2984,0.2508,0.2386
+RMS error 30 s after GPS is cut (m),nogps,0.5314,0.4772,0.4823
+RMS error 60 s after GPS is cut (m),nogps,1.23,1.204,1.208
+RMS error 120 s after GPS is cut (m),nogps,2.485,2.418,2.44
+RMS error 300 s after GPS is cut (m),nogps,6.981,7.142,7.164
+RMS error 600 s after GPS is cut (m),nogps,10.33,10.4,10.46
