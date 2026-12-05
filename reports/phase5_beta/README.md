@@ -2,7 +2,7 @@
 
 *5 December 2026. Plan: [plans/PHASE_5_BETA.md](../../plans/PHASE_5_BETA.md). Code: `src/lase/learning/cnet.py`, `src/lase/training/c_beta.py`, `scripts/phase5_beta.py`. Judged against A v1 and the Phase 4 beta B by the agreed rule.*
 
-> **Status:** evaluation done (11:05); the RTS check is pending.
+> **Status:** complete (12:15). Phase 7 compares A, B and C on the test days: [reports/phase7_final/README.md](../phase7_final/README.md).
 
 ## The question
 
@@ -108,4 +108,19 @@ C's cross-track z at the 10 s horizon is 0.6996, just under the 0.7 floor. It er
 - **Most likely reading:** the context mapping fits the training days' situations and doesn't transfer to the 2013 validation days. Overfitting with ~5k parameters on 9 days and one seed, or a seasonal shift (all training days are from 2012), would both give this.
 - **Answer to the central question at beta scope:** *on held-out days, context adaptation did not beat the best fixed settings.* Phase 7's test days are the final word, and two of them are from 2012.
 
-*RTS check: pending.*
+### RTS smoother check (development days, GPS mode; ideal ~1)
+
+| State | A | B | C |
+|---|---|---|---|
+| Velocity north / east | 1.86 / 1.91 | 0.89 / 0.89 | 0.77 / 0.77 |
+| Roll / pitch | 1.47 / 2.07 | 0.78 / 0.94 | 0.71 / 0.83 |
+| Accelerometer bias x / y | 2.43 / 2.42 | 1.27 / 1.11 | **1.17 / 0.99** |
+| Grade north / east | 2.20 / 1.54 | 1.69 / 1.56 | 1.72 / 1.58 |
+| Gyro-z bias | 4.89 | 2.78 | 2.55 |
+| **Position down / velocity down** | 1.31 / 1.21 | 2.53 / 1.70 | **4.73** / 1.25 |
+
+- **Horizontal and pitch states:** C keeps B's honest pitch block, slightly more conservative.
+- **Accelerometer biases:** closest to 1 of the three.
+- **Vertical position:** much more overconfident than B (z 4.7). Raising horizontal accelerometer noise further, with no learnable vertical-constraint σ, leaves the vertical channel starved of honest uncertainty.
+
+Outage mode is in `summary.md`.

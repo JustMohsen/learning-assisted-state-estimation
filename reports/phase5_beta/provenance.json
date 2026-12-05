@@ -13,10 +13,10 @@
   "2012-12-01"
  ],
  "git": {
-  "commit": "7222db0e59ad95a4342014e18f0d0949d5f8ebf2",
+  "commit": "65bf83d7c47a2f6f829a53796301d34f7e8739e8",
   "dirty": true
  },
- "written": "2026-12-05 11:00:42",
+ "written": "2026-12-05 12:12:23",
  "c_beta": {
   "base_override": "reports/phase4_beta/finalists/beta-b/override.yaml",
   "hidden": 32,

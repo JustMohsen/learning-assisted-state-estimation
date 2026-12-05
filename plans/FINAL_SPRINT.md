@@ -39,12 +39,12 @@
 - [x] Smoke run: 1 day x 3 steps, ~18 s per step, 3.9 GB peak per worker.
 - [x] Training: 190 steps in 3.5 h (cap), ~66 s per step.
 - [x] Evaluation by the same rule as B.
-- [ ] Report. Commit and push.
+- [x] Report. Commit and push.
 
 ### Phase 7: final comparison
 - [x] Run A, B and C once on the 3 test days, both modes plus the no-GPS band. Script: `scripts/phase7_final.py` (protocol of PHASE_4_BETA §4b, with the literature table (Song et al.) and the Phase 2 baselines).
 - [x] Phase 7 report: the A/B/C comparison on training, validation and test days, plus cost (`reports/phase7_final/README.md`).
-- [ ] README and REVIEW_PHASES status. Commit and push. Delete the cron job.
+- [x] README and REVIEW_PHASES status. Commit and push. Delete the cron job.
 
 ## Log
 
@@ -70,3 +70,5 @@
   - On the test days, all three pass every D1/D22 check, and accuracy is tied: GPS median 2.21 / 2.19 / 2.31 m; J B vs A 0.992 / 0.977, C vs B 1.016 / 1.021. No method passes the rule against another.
   - No-GPS band on the test days: out for all three (heading on 2012-11-16).
   - Literature: 2.8 m RMSE vs Song et al.'s 9.4–13.3 m (not like-for-like).
+- 12:12: C's RTS check done: the pitch block stays honest, the vertical channel is worse (down position z 4.7). The chain finished.
+- 12:20: **Sprint complete.** Phases 4 and 5 (betas) and 7 are done and pushed. The cron job is deleted and the worktree removed.
