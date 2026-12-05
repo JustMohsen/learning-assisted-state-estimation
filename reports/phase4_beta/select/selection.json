@@ -1,0 +1,22 @@
+{
+ "chosen": "step0100",
+ "all_checks_pass": true,
+ "scores": {
+  "step0050": {
+   "J_mean": 0.9600187394835394,
+   "passes": true
+  },
+  "step0100": {
+   "J_mean": 0.9464477216757816,
+   "passes": true
+  },
+  "step0150": {
+   "J_mean": 0.9521460728595551,
+   "passes": true
+  },
+  "step0211": {
+   "J_mean": 0.9473369075229092,
+   "passes": true
+  }
+ }
+}

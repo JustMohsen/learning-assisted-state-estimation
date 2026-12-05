@@ -57,3 +57,4 @@
   3. C's RTS check.
   Log: runs/final_sprint.log.
 - **User (02:55):** commit and push after each work item; don't leave changes uncommitted for long.
+- 03:14: Phase 4 selection done. All 4 checkpoints pass every check on the 8 development days. Chosen: **step 100**, J 0.946 (GPS mode 0.946, 7/8 days, median −5.1%; outage mode 0.947, 6/8 days). B's 22-day evaluation started.
