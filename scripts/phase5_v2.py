@@ -595,18 +595,31 @@ def curves(p: Parameters) -> None:
                     )
         if sel is not None:
             r = sel[sel.variant == name].sort_values("step")
+            b = sel[sel.variant == "B (beta)"].J_mean
             if len(r):
                 a2.plot(r.step, r.J_mean, color=ink, lw=1.8, marker="o", ms=4)
                 a2.axhline(1.0, color=ink2, lw=0.8)
+                if len(b):
+                    a2.axhline(float(b.iloc[0]), color=ink2, lw=1.0, ls="--")
+                    a2.annotate(
+                        f"B {float(b.iloc[0]):.3f}",
+                        (0, float(b.iloc[0])),
+                        xytext=(2, -11),
+                        textcoords="offset points",
+                        fontsize=8,
+                        color=ink2,
+                    )
                 if name in chosen:
                     s = chosen[name]
                     jm = float(r[r.step == s].J_mean.iloc[0])
                     a2.plot([s], [jm], marker="o", ms=9, mfc="none", mec=ink, mew=1.5)
+                    right = s > 0.6 * float(r.step.max())  # keep the label inside the panel
                     a2.annotate(
                         f"chosen: step {s}\nJ {jm:.3f}",
                         (s, jm),
-                        xytext=(6, 6),
+                        xytext=(-8 if right else 6, 6),
                         textcoords="offset points",
+                        ha="right" if right else "left",
                         fontsize=8,
                         color=ink,
                     )
@@ -681,12 +694,22 @@ def report(p: Parameters) -> None:
     summarize_dr(runs).to_csv(fdir / "dr" / "summary.csv", index=False, float_format="%.5g")
     wf.report(fdir, ["reference", "beta-b", "c-beta", *tags], dev, [], p)
     md = fdir / "report.md"
-    text = md.read_text().replace(
-        "# WP5 finalists", "# Phase 5 v2: development-test days (A = reference)", 1
-    )
     extra = context_lines(p, fdir, tags, dev_iso)
-    md.write_text(text.rstrip("\n") + "\n\n" + "\n".join(extra))
+    md.write_text(_retitle(md.read_text(), len(dev)).rstrip("\n") + "\n\n" + "\n".join(extra))
     print(f"{time.strftime('%H:%M')} report: {rel(md)}", flush=True)
+
+
+def _retitle(text: str, n_days: int) -> str:
+    """The WP5 report template speaks of training and development days; here every day is a
+    development-test day, so rename them and drop the template's empty second band table."""
+    text = text.replace("# WP5 finalists", "# Phase 5 v2: development-test days (A = reference)", 1)
+    text = text.replace(f"{n_days} training days, modes", f"{n_days} development-test days, modes")
+    text = text.replace("\nall training days:\n", "\ndevelopment-test days:\n")
+    i = text.find("\ndevelopment days:\n")
+    if i >= 0:
+        j = text.find("\n## ", i)
+        text = text[:i] + (text[j:] if j >= 0 else "\n")
+    return text
 
 
 def context_lines(p: Parameters, fdir: Path, tags: list[str], days: list[str]) -> list[str]:
