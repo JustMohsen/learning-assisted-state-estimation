@@ -42,8 +42,8 @@
 - [ ] Report. Commit and push.
 
 ### Phase 7: final comparison
-- [ ] Run A, B and C once on the 3 test days, both modes plus the no-GPS band. Script: `scripts/phase7_final.py` (protocol of PHASE_4_BETA §4b, with the literature table (Song et al.) and the Phase 2 baselines).
-- [ ] Phase 7 report: the A/B/C comparison on training, validation and test days, plus cost.
+- [x] Run A, B and C once on the 3 test days, both modes plus the no-GPS band. Script: `scripts/phase7_final.py` (protocol of PHASE_4_BETA §4b, with the literature table (Song et al.) and the Phase 2 baselines).
+- [x] Phase 7 report: the A/B/C comparison on training, validation and test days, plus cost (`reports/phase7_final/README.md`).
 - [ ] README and REVIEW_PHASES status. Commit and push. Delete the cron job.
 
 ## Log
@@ -66,3 +66,7 @@
 - 09:11: C training done (190 steps). Mean shift over B: accelerometer σ ×1.09–1.14, measurement σ −2–4%. Context std of u is ~0.1–0.2. Evaluation started (22 days × 2 modes, ~85 min).
 - 10:33: C on 22 days passes the rule against A (J 0.900 GPS / 0.910 outages) and against B (0.964 / 0.971, 18/22 days each), with all checks passing. The no-GPS band and validation days follow.
 - 11:00: C's no-GPS band misses by 0.0004 (cross-track z 0.6996 at 10 s, conservative). The validation days pass every check, but the median is worse than A and B (GPS on 2013-01-10: 2.24 vs 1.94 / 1.96 m). Verdict: C not accepted at beta scope; the training-day gain doesn't transfer. Phase 7 started (11:00).
+- 11:37: Phase 7 done.
+  - On the test days, all three pass every D1/D22 check, and accuracy is tied: GPS median 2.21 / 2.19 / 2.31 m; J B vs A 0.992 / 0.977, C vs B 1.016 / 1.021. No method passes the rule against another.
+  - No-GPS band on the test days: out for all three (heading on 2012-11-16).
+  - Literature: 2.8 m RMSE vs Song et al.'s 9.4–13.3 m (not like-for-like).
