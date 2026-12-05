@@ -42,7 +42,7 @@
 - [ ] Report. Commit and push.
 
 ### Phase 7: final comparison
-- [ ] Run A, B and C once on the 3 test days, both modes plus the no-GPS band. This reuses `scripts/phase4_beta.py test` (extended for C), with the literature table (Song et al.) and the Phase 2 baselines.
+- [ ] Run A, B and C once on the 3 test days, both modes plus the no-GPS band. Script: `scripts/phase7_final.py` (protocol of PHASE_4_BETA §4b, with the literature table (Song et al.) and the Phase 2 baselines).
 - [ ] Phase 7 report: the A/B/C comparison on training, validation and test days, plus cost.
 - [ ] README and REVIEW_PHASES status. Commit and push. Delete the cron job.
 

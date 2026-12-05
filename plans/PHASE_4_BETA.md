@@ -62,7 +62,7 @@ B is evaluated through configuration overrides: the measurement σ with `config_
 
 ### 4b. Test days: run once (added 5 December 2026, 00:45, at the user's request)
 
-**Deferred to Phase 7 (user decision, 5 December 02:15).** The user plans to finish the project, Phase 7 included, within a day. So A, B and C (Phase 5) run on the test days together, once all three are frozen, and nobody sees a test number before then. The `test` step below is unchanged, but it runs only with `--phase7`.
+**Deferred to Phase 7 (user decision, 5 December 02:15).** The user plans to finish the project, Phase 7 included, within a day. So A, B and C (Phase 5) run on the test days together, once all three are frozen, and nobody sees a test number before then. The protocol below now lives in `scripts/phase7_final.py`, which runs A, B and C together. `phase4_beta.py test` only points there.
 
 **Why:** the project may stop after this phase, so the user wants a held-out score for Phase 4 next to Phase 3's. No phase has run the 3 test days yet (2012-11-04, 2012-11-16, 2013-04-05). Phase 3 reported the validation days only, and Phase 2 ran only its fixed reference baselines (raw GPS, NCLT odometry) on them.
 
