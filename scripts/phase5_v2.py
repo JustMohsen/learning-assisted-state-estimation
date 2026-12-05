@@ -523,7 +523,7 @@ def replay_table(p: Parameters) -> pd.DataFrame:
     df = df[df.n > 0].copy()
     df["total"] = df.loss + df.penalty
     base = df[df.step == 0].set_index(["variant", "set", "date", "k"])[["total"]]
-    j = df.join(base, on=["variant", "set", "date", "k"], rsuffix="_0")
+    j = df.join(base.rename(columns={"total": "total_0"}), on=["variant", "set", "date", "k"])
     j["d_total"] = j.total - j.total_0
     per_day = j.groupby(["variant", "set", "step", "date"])[["total", "d_total"]].mean()
     g = per_day.groupby(["variant", "set", "step"])
@@ -560,7 +560,12 @@ def curves(p: Parameters) -> None:
         }
     )
     fig, ax = plt.subplots(
-        3, len(names), figsize=(3.3 * len(names), 8.6), sharex="col", constrained_layout=True
+        3,
+        len(names),
+        figsize=(3.3 * len(names), 8.6),
+        sharex="col",
+        sharey="row",  # same scale across variants
+        constrained_layout=True,
     )
     for i, name in enumerate(names):
         a0, a1, a2 = ax[0, i], ax[1, i], ax[2, i]
@@ -598,7 +603,6 @@ def curves(p: Parameters) -> None:
             b = sel[sel.variant == "B (beta)"].J_mean
             if len(r):
                 a2.plot(r.step, r.J_mean, color=ink, lw=1.8, marker="o", ms=4)
-                a2.axhline(1.0, color=ink2, lw=0.8)
                 if len(b):
                     a2.axhline(float(b.iloc[0]), color=ink2, lw=1.0, ls="--")
                     a2.annotate(
