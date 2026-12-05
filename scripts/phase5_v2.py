@@ -380,10 +380,13 @@ def dr_job(name: str, step: int, date: dt.date, workers: int = 4) -> Path:
     return f
 
 
-def cloud_jobs(stage: str, p: Parameters) -> list[tuple[str, tuple[Any, ...]]]:
-    """The fan-out jobs of a stage, as (kind, args): ``select`` = replays (all checkpoints,
-    validation and training days) and scoring (selection checkpoints, validation days);
-    ``devtest`` = scoring and the band of each variant's chosen checkpoint."""
+def cloud_jobs(
+    stage: str, p: Parameters, chosen: dict[str, int] | None = None
+) -> list[tuple[str, tuple[Any, ...]]]:
+    """The fan-out jobs of a stage, as (kind, args), skipping finished ones: ``select`` =
+    replays (every checkpoint; validation days and every 2nd training day) and scoring
+    (selection checkpoints, validation days); ``devtest`` = scoring and the band of each
+    variant's chosen checkpoint (``chosen``)."""
     c, days = v2(p), day_sets(p)
     jobs: list[tuple[str, tuple[Any, ...]]] = []
     if stage == "select":
@@ -391,18 +394,38 @@ def cloud_jobs(stage: str, p: Parameters) -> list[tuple[str, tuple[Any, ...]]]:
             for s in steps_saved(name):
                 jobs += [("replay", (name, s, d, "val", c.replay_val_chunks)) for d in days["val"]]
                 jobs += [
-                    ("replay", (name, s, d, "train", c.replay_train_chunks)) for d in days["train"]
+                    ("replay", (name, s, d, "train", c.replay_train_chunks))
+                    for d in days["train"][::2]
                 ]
             for s in select_steps(name, p):
                 jobs += [("score", (name, s, d, m)) for d in days["val"] for m in MODES]
     elif stage == "devtest":
-        chosen = json.loads((OUT / "selected.json").read_text())
-        for name, s in chosen.items():
+        for name, s in (chosen or {}).items():
             jobs += [("score", (name, int(s), d, m)) for d in days["devtest"] for m in MODES]
             jobs += [("dr", (name, int(s), d)) for d in days["devtest"]]
     else:
         raise ValueError(stage)
-    return jobs
+    return [j for j in jobs if not _job_file(*j).exists()]
+
+
+def _job_file(kind: str, args: tuple[Any, ...]) -> Path:
+    name, step, date = args[0], int(args[1]), args[2]
+    if kind == "replay":
+        return RUNS / name / "replay" / f"{args[3]}_{date.isoformat()}_s{step:04d}.csv"
+    if kind == "score":
+        return RUNS / name / "score" / f"s{step:04d}" / f"{args[3]}_{date.isoformat()}.json"
+    return RUNS / name / "dr" / f"s{step:04d}_{date.isoformat()}.csv"
+
+
+def run_job(kind: str, args: tuple[Any, ...]) -> str:
+    """Run one fan-out job (the cloud calls this)."""
+    if kind == "replay":
+        return str(replay_job(*args))
+    if kind == "score":
+        return str(score_job(*args))
+    if kind == "dr":
+        return str(dr_job(*args))
+    raise ValueError(kind)
 
 
 # --------------------------------------------------------------------------- selection

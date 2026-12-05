@@ -70,9 +70,9 @@ v2 answers whether context-dependent noise helps on held-out days, under a fair 
 - [x] Code: parameters (`training.c_v2`), CNet layers and constant kind, shared chunk worker, `scripts/phase5_v2.py` (train, replay, select, report), tests
 - [x] Local smoke run (2 days × 2 steps per kind; one short replay and one short scored session)
 - [x] Commit and push
-- [ ] Modal app: image, volumes, data fetch, cloud smoke run
-- [ ] Commit and push
-- [ ] Launch the five trainings
+- [x] Modal app: image, volumes, data fetch, cloud smoke run
+- [x] Commit and push
+- [x] Launch the five trainings
 - [ ] Replay losses and validation-day scoring of checkpoints (cloud)
 - [ ] Pull results; select checkpoints; loss curves
 - [ ] Development-test scoring and no-GPS band (cloud)
@@ -83,3 +83,6 @@ v2 answers whether context-dependent noise helps on held-out days, under a fair 
 
 - 15:30: plan written; hourly resume job da6aa5d1 set.
 - 15:55: code done. Parameters `training.c_v2` (variants as a named tuple, so `Parameters` stays hashable for the session cache); `CSpec.layers` and `kind="const"`; the chunk worker shared by the beta and v2 (`stream_chunk_spec`); `scripts/phase5_v2.py`. Local smoke run passed (c0 and c2 trained 2 days × 2 steps, one replay, one 3-minute scored session; 65 s). 184 unit tests pass, among them untrained C = B for the GRU, 2-layer GRU and constant kinds, and the beta model still loading.
+- 16:20: Modal app `lase-p5v2` deployed; the 22 training-phase days fetched into `lase-nclt` with our checksums (7.8 min, about 22 s per day). Cloud smoke run started.
+- 16:25: cloud smoke run passed (5.6 min): c2 trained 2 days × 2 steps, then one replay, one 2-minute scored session and one band job, all written to the runs volume and pulled back. A training step takes 31–36 s in the cloud, so the 3-hour budget gives about 300 steps (12 checkpoints) per variant.
+- 16:28: the five trainings launched, all running at once (5 containers × 16 cores, none queued); each stops at 3 hours, about 19:30. Call ids in `runs/phase5_v2/calls.json`.
