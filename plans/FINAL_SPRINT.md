@@ -34,9 +34,9 @@
 - [ ] Update the plans (PHASE_4_BETA, PHASE_4_TRAINING status) and the README status. Commit and push.
 
 ### Phase 5 beta (method C), highest ROI
-- [ ] Plan, `plans/PHASE_5_BETA.md`: a short version of DEVELOPMENT_PLAN §9.
-- [ ] Code and tests.
-- [ ] Smoke run.
+- [x] Plan, `plans/PHASE_5_BETA.md`: a short version of DEVELOPMENT_PLAN §9.
+- [x] Code and tests (branch `phase5-beta`, e4472f5; 180 unit tests pass).
+- [x] Smoke run: 1 day x 3 steps, ~18 s per step, 3.9 GB peak per worker.
 - [ ] Training.
 - [ ] Evaluation by the same rule as B.
 - [ ] Report. Commit and push.
@@ -49,3 +49,11 @@
 ## Log
 
 - 02:30: sprint started. The Phase 4 night pipeline is at selection checkpoint 100. The test step is deferred to Phase 7.
+- 02:55: Phase 4 work in progress committed and pushed (3043ecd).
+- 02:57: Phase 5 code pushed as branch `phase5-beta` (e4472f5). It can't enter main's working tree while the night pipeline runs: the running process would reject the new parameter keys.
+- 02:58: `reports/phase5_beta/chain.sh` started (from the worktree). It waits for the Phase 4 pipeline, merges `phase5-beta` into main, then runs:
+  1. C training, evaluation and report;
+  2. Phase 7 (test days, final report);
+  3. C's RTS check.
+  Log: runs/final_sprint.log.
+- **User (02:55):** commit and push after each work item; don't leave changes uncommitted for long.
