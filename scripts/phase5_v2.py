@@ -515,17 +515,22 @@ def _flat(r: dict[str, Any]) -> dict[str, Any]:
 
 def replay_table(p: Parameters) -> pd.DataFrame:
     """Per variant, set and step: mean loss over chunks and days, and the paired change
-    against step 0 (same chunks), as a mean over days with its standard error."""
+    against step 0 (same chunks), as a mean over days with its standard error; also the
+    change of each part (task, NLL, penalty) and of the position error on the windows."""
     parts = [pd.read_csv(f) for f in RUNS.glob("*/replay/*.csv") if f.stat().st_size > 0]
     if not parts:
         return pd.DataFrame()
     df = pd.concat(parts, ignore_index=True)
     df = df[df.n > 0].copy()
     df["total"] = df.loss + df.penalty
-    base = df[df.step == 0].set_index(["variant", "set", "date", "k"])[["total"]]
-    j = df.join(base.rename(columns={"total": "total_0"}), on=["variant", "set", "date", "k"])
-    j["d_total"] = j.total - j.total_0
-    per_day = j.groupby(["variant", "set", "step", "date"])[["total", "d_total"]].mean()
+    cols = ["total", "task", "nll", "penalty", "pos_err_m"]
+    key = ["variant", "set", "date", "k"]
+    base = df[df.step == 0].set_index(key)[cols]
+    j = df.join(base.add_suffix("_0"), on=key)
+    for c in cols:
+        j[f"d_{c}"] = j[c] - j[f"{c}_0"]
+    keep = ["total", *[f"d_{c}" for c in cols]]
+    per_day = j.groupby(["variant", "set", "step", "date"])[keep].mean()
     g = per_day.groupby(["variant", "set", "step"])
     out = g.mean()
     out["se"] = g["d_total"].std() / np.sqrt(g["d_total"].count())

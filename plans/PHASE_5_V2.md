@@ -73,8 +73,8 @@ v2 answers whether context-dependent noise helps on held-out days, under a fair 
 - [x] Modal app: image, volumes, data fetch, cloud smoke run
 - [x] Commit and push
 - [x] Launch the five trainings
-- [ ] Replay losses and validation-day scoring of checkpoints (cloud)
-- [ ] Pull results; select checkpoints; loss curves
+- [x] Replay losses and validation-day scoring of checkpoints (cloud)
+- [x] Pull results; select checkpoints; loss curves
 - [ ] Development-test scoring and no-GPS band (cloud)
 - [ ] Report, README pointer, commit and push
 - [ ] Delete the hourly cron job
@@ -91,3 +91,4 @@ v2 answers whether context-dependent noise helps on held-out days, under a fair 
 - 17:45: steps now take 75–80 s, so about 140 steps per variant in 3 hours. Checkpoints 0, 25 and 50 saved for all five. First select stage launched on them while training runs: 205 jobs (165 replays, 40 validation-day scorings of step 50) in 26 batch containers, all started at once beside the trainings.
 - 18:45: first select stage done (205 jobs, none failed, 55 min; the full-session scorings set the pace). Second stage launched on checkpoints 75 and 100. Interim, step 50, validation days, J vs A (mean of both modes): B 0.966, beta C 0.972; c0 0.960, c1s 0.963, c1 0.963, c2 0.964, c1t 0.961. All five beat B and the beta C; the constant control leads. Replay loss vs step 0: the GRUs drop more on training days than on validation days (c1 −0.20 vs −0.13), c0 drops alike on both (−0.10 vs −0.09). Figure: y-axes now shared per row; J panel without the A = 1 line, so the gap to B is visible.
 - 19:45: trainings done (c0 144 steps, c1s 135, c1 138, c2 135, c1t 138; 3 hours each). Second select stage done (150 jobs, none failed, 51 min); third launched (checkpoint 125 and the final ones: 150 jobs). Interim, step 100, validation days, J: c0 0.960, c1s 0.968, c1 0.966, c2 0.964, c1t 0.961; the GRUs got worse from step 50 to 100 while their validation replay loss kept falling (c1 −0.134 → −0.162). Split of the replay change at step 100 (validation days): position error on the 40 s windows c0 −2.4 cm, c1 −5.2 cm, c2 −4.6 cm, c1s −3.2 cm, c1t −2.9 cm; most of the loss drop is NLL. So the GRUs win on short windows and lose on whole sessions, which is why checkpoints are chosen by full-session J.
+- 20:45: third select stage done (150 jobs, none failed, 57 min). Checkpoints chosen by validation-day J (mean of both modes; every check passes): c0 step 144 (J 0.959), c1t 138 (0.961), c1s 50 (0.963), c1 50 (0.963), c2 50 (0.964); B 0.966, beta C 0.972. The GRUs peak at step 50 and drift back toward B; their training-day replay loss keeps falling while validation flattens (overfitting). c0 and c1t stay flat at the best level. Spend: $33.1 metered ($30 free credit, $3.1 billed). Development-test stage launched: 40 full-session scorings and 20 band jobs on the 4 development-test days.
