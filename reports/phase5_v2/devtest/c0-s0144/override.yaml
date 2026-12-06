@@ -1,0 +1,26 @@
+filter:
+  gnss:
+    error_gm_sigma_m: 2.3808085976239557
+    error_gm_slow_sigma_m: 1.297774098312666
+    error_white_sigma_m: 0.2800951291322301
+  learned_model: runs/phase5_v2/c0/model_step0144.pt
+  noise:
+    process_var_mult:
+    - 5.100175273222285
+    - 5.514841330160028
+    - 1.0568308366282395
+    - 1.004397402110212
+    - 1.012589376703017
+    - 1.0
+    - 1.0
+    - 1.0001064068628644
+    - 1.0
+    - 1.0
+    - 1.0069690732033965
+  nonholonomic:
+    sigma_lateral_mps: 0.19465141612472667
+  prior:
+    pos_m: 0.1
+    vel_mps: 0.15
+  wheel:
+    sigma_mps: 0.14618718045297585

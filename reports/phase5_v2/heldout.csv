@@ -1,0 +1,115 @@
+against,model,days,mode,J,days_better,rule,median_m
+A,B,validation,gps,0.96739,3/4,pass,2.4681
+A,B,validation,outages,0.96379,3/4,pass,2.5657
+A,B,devtest,gps,0.91949,4/4,pass,2.2556
+A,B,devtest,outages,0.91668,4/4,pass,2.3561
+A,B,all 8,gps,0.94298,7/8,pass,2.353
+A,B,all 8,outages,0.94644,7/8,pass,2.4658
+A,C beta,validation,gps,0.97439,3/4,pass,2.4834
+A,C beta,validation,outages,0.97025,3/4,pass,2.6015
+A,C beta,devtest,gps,0.89077,3/4,pass,2.1836
+A,C beta,devtest,outages,0.89755,4/4,pass,2.3266
+A,C beta,all 8,gps,0.93008,6/8,pass,2.3047
+A,C beta,all 8,outages,0.93729,7/8,pass,2.4526
+A,c0 (step 144),validation,gps,0.96152,3/4,pass,2.4469
+A,c0 (step 144),validation,outages,0.95701,3/4,pass,2.5717
+A,c0 (step 144),devtest,gps,0.91031,3/4,pass,2.2285
+A,c0 (step 144),devtest,outages,0.9118,4/4,pass,2.3393
+A,c0 (step 144),all 8,gps,0.93464,6/8,pass,2.3241
+A,c0 (step 144),all 8,outages,0.94075,7/8,pass,2.4612
+A,c1s (step 50),validation,gps,0.96089,3/4,pass,2.4458
+A,c1s (step 50),validation,outages,0.96465,3/4,pass,2.6082
+A,c1s (step 50),devtest,gps,0.90579,3/4,pass,2.2216
+A,c1s (step 50),devtest,outages,0.9096,4/4,pass,2.3267
+A,c1s (step 50),all 8,gps,0.93201,6/8,pass,2.3164
+A,c1s (step 50),all 8,outages,0.94482,7/8,pass,2.4806
+A,c1 (step 50),validation,gps,0.96469,3/4,pass,2.4582
+A,c1 (step 50),validation,outages,0.96215,3/4,pass,2.6187
+A,c1 (step 50),devtest,gps,0.89955,4/4,pass,2.2083
+A,c1 (step 50),devtest,outages,0.90452,4/4,pass,2.3342
+A,c1 (step 50),all 8,gps,0.9293,7/8,pass,2.3051
+A,c1 (step 50),all 8,outages,0.94051,7/8,pass,2.4629
+A,c2 (step 50),validation,gps,0.96532,3/4,pass,2.4581
+A,c2 (step 50),validation,outages,0.96189,3/4,pass,2.6206
+A,c2 (step 50),devtest,gps,0.90088,3/4,pass,2.2072
+A,c2 (step 50),devtest,outages,0.90999,4/4,pass,2.332
+A,c2 (step 50),all 8,gps,0.93053,6/8,pass,2.3094
+A,c2 (step 50),all 8,outages,0.94272,7/8,pass,2.4678
+A,c1t (step 138),validation,gps,0.96303,3/4,pass,2.4489
+A,c1t (step 138),validation,outages,0.95859,3/4,pass,2.5686
+A,c1t (step 138),devtest,gps,0.90774,4/4,pass,2.2252
+A,c1t (step 138),devtest,outages,0.90903,4/4,pass,2.3404
+A,c1t (step 138),all 8,gps,0.9349,7/8,pass,2.3241
+A,c1t (step 138),all 8,outages,0.94059,7/8,pass,2.4512
+B,C beta,validation,gps,1.0072,2/4,fail,2.4834
+B,C beta,validation,outages,1.0067,2/4,fail,2.6015
+B,C beta,devtest,gps,0.96878,2/4,fail,2.1836
+B,C beta,devtest,outages,0.97905,3/4,pass,2.3266
+B,C beta,all 8,gps,0.98631,4/8,fail,2.3047
+B,C beta,all 8,outages,0.9903,5/8,fail,2.4526
+B,c0 (step 144),validation,gps,0.99395,3/4,fail,2.4469
+B,c0 (step 144),validation,outages,0.99289,3/4,fail,2.5717
+B,c0 (step 144),devtest,gps,0.99001,3/4,fail,2.2285
+B,c0 (step 144),devtest,outages,0.99458,3/4,fail,2.3393
+B,c0 (step 144),all 8,gps,0.99115,6/8,fail,2.3241
+B,c0 (step 144),all 8,outages,0.99398,6/8,fail,2.4612
+B,c1s (step 50),validation,gps,0.99329,2/4,fail,2.4458
+B,c1s (step 50),validation,outages,1.0008,1/4,fail,2.6082
+B,c1s (step 50),devtest,gps,0.98509,3/4,pass,2.2216
+B,c1s (step 50),devtest,outages,0.99216,4/4,fail,2.3267
+B,c1s (step 50),all 8,gps,0.98837,5/8,fail,2.3164
+B,c1s (step 50),all 8,outages,0.99832,5/8,fail,2.4806
+B,c1 (step 50),validation,gps,0.99719,2/4,fail,2.4582
+B,c1 (step 50),validation,outages,0.99826,2/4,fail,2.6187
+B,c1 (step 50),devtest,gps,0.97833,3/4,pass,2.2083
+B,c1 (step 50),devtest,outages,0.9866,4/4,pass,2.3342
+B,c1 (step 50),all 8,gps,0.98548,5/8,fail,2.3051
+B,c1 (step 50),all 8,outages,0.99374,6/8,fail,2.4629
+B,c2 (step 50),validation,gps,0.99785,2/4,fail,2.4581
+B,c2 (step 50),validation,outages,0.99801,2/4,fail,2.6206
+B,c2 (step 50),devtest,gps,0.97977,2/4,fail,2.2072
+B,c2 (step 50),devtest,outages,0.99257,3/4,fail,2.332
+B,c2 (step 50),all 8,gps,0.98679,4/8,fail,2.3094
+B,c2 (step 50),all 8,outages,0.99609,5/8,fail,2.4678
+B,c1t (step 138),validation,gps,0.99551,3/4,fail,2.4489
+B,c1t (step 138),validation,outages,0.99455,3/4,fail,2.5686
+B,c1t (step 138),devtest,gps,0.98723,3/4,pass,2.2252
+B,c1t (step 138),devtest,outages,0.99164,3/4,fail,2.3404
+B,c1t (step 138),all 8,gps,0.99143,6/8,fail,2.3241
+B,c1t (step 138),all 8,outages,0.9938,6/8,fail,2.4512
+c0 (step 144),B,validation,gps,1.0061,1/4,fail,2.4681
+c0 (step 144),B,validation,outages,1.0072,1/4,fail,2.5657
+c0 (step 144),B,devtest,gps,1.0101,1/4,fail,2.2556
+c0 (step 144),B,devtest,outages,1.0055,1/4,fail,2.3561
+c0 (step 144),B,all 8,gps,1.0089,2/8,fail,2.353
+c0 (step 144),B,all 8,outages,1.0061,2/8,fail,2.4658
+c0 (step 144),C beta,validation,gps,1.0134,2/4,fail,2.4834
+c0 (step 144),C beta,validation,outages,1.0139,2/4,fail,2.6015
+c0 (step 144),C beta,devtest,gps,0.97857,2/4,fail,2.1836
+c0 (step 144),C beta,devtest,outages,0.98436,3/4,pass,2.3266
+c0 (step 144),C beta,all 8,gps,0.99511,4/8,fail,2.3047
+c0 (step 144),C beta,all 8,outages,0.99629,5/8,fail,2.4526
+c0 (step 144),c1s (step 50),validation,gps,0.99934,3/4,fail,2.4458
+c0 (step 144),c1s (step 50),validation,outages,1.008,2/4,fail,2.6082
+c0 (step 144),c1s (step 50),devtest,gps,0.99504,4/4,fail,2.2216
+c0 (step 144),c1s (step 50),devtest,outages,0.99753,4/4,fail,2.3267
+c0 (step 144),c1s (step 50),all 8,gps,0.99719,7/8,fail,2.3164
+c0 (step 144),c1s (step 50),all 8,outages,1.0043,6/8,fail,2.4806
+c0 (step 144),c1 (step 50),validation,gps,1.0033,2/4,fail,2.4582
+c0 (step 144),c1 (step 50),validation,outages,1.0054,2/4,fail,2.6187
+c0 (step 144),c1 (step 50),devtest,gps,0.9882,3/4,pass,2.2083
+c0 (step 144),c1 (step 50),devtest,outages,0.99192,3/4,fail,2.3342
+c0 (step 144),c1 (step 50),all 8,gps,0.99428,5/8,fail,2.3051
+c0 (step 144),c1 (step 50),all 8,outages,0.99973,5/8,fail,2.4629
+c0 (step 144),c2 (step 50),validation,gps,1.0039,2/4,fail,2.4581
+c0 (step 144),c2 (step 50),validation,outages,1.0052,2/4,fail,2.6206
+c0 (step 144),c2 (step 50),devtest,gps,0.98966,2/4,fail,2.2072
+c0 (step 144),c2 (step 50),devtest,outages,0.99789,3/4,fail,2.332
+c0 (step 144),c2 (step 50),all 8,gps,0.9956,4/8,fail,2.3094
+c0 (step 144),c2 (step 50),all 8,outages,1.0021,5/8,fail,2.4678
+c0 (step 144),c1t (step 138),validation,gps,1.0016,2/4,fail,2.4489
+c0 (step 144),c1t (step 138),validation,outages,1.0017,1/4,fail,2.5686
+c0 (step 144),c1t (step 138),devtest,gps,0.9972,2/4,fail,2.2252
+c0 (step 144),c1t (step 138),devtest,outages,0.99711,2/4,fail,2.3404
+c0 (step 144),c1t (step 138),all 8,gps,1.0003,4/8,fail,2.3241
+c0 (step 144),c1t (step 138),all 8,outages,0.99982,3/8,fail,2.4512
